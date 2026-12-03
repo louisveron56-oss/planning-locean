@@ -55,6 +55,7 @@ function pane(){
  host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.setAttribute('aria-label','Analyse des achats et négociation');
  const top=el(host,'header',undefined,'ng-top');
  el(top,'h2','Achats & négociation','ng-title');
+ btn(top,'Simulation tarifaire','ng-close',tariffOpen);
  const closeBtn=btn(top,'Fermer','ng-close',close);closeBtn.setAttribute('aria-label','Fermer l’analyse des achats');
  loadingHost=el(host,'div',undefined,'ng-status');
  summary=el(host,'div',undefined,'ng-summary');tableHost=el(host,'div',undefined,'ng-body');
@@ -62,7 +63,7 @@ function pane(){
  closeBtn.focus();
  if(loaded)render();else{drawLoading();fetchAll();}
 }
-function close(){overlay?.remove();overlay=null;host=null;summary=null;tableHost=null;detailHost=null;loadingHost=null;document.documentElement.classList.remove('ng-open');try{lastFocus?.focus?.();}catch(_){}}
+function close(){tariffClose();overlay?.remove();overlay=null;host=null;summary=null;tableHost=null;detailHost=null;loadingHost=null;document.documentElement.classList.remove('ng-open');try{lastFocus?.focus?.();}catch(_){}}
 function drawLoading(){
  if(!loadingHost)return;loadingHost.replaceChildren();
  const box=el(loadingHost,'div',undefined,'ng-loading');
@@ -374,6 +375,133 @@ function drawGlass(body,p){
  }
  update();
 }
+
+/* Simulation tarifaire — lecture seule, scénario de carte indépendant des achats. */
+let tariffPanel=null, tariffRows=null, tariffCatalog=[], tariffRecipes=[], tariffRecipeWarning='', tariffDrafts=new Map(), tariffYear='', tariffQuery='', tariffFamily='', tariffOnly=false, tariffSort='ca';
+const tnum=v=>v==null||String(v).trim()===''?null:num(String(v).replace(/[\s€]/g,''));
+const tMoney=v=>Number.isFinite(v)?euro.format(v):'—';
+const tSigned=v=>Number.isFinite(v)?(v>0?'+':'')+tMoney(v):'—';
+function tariffCalc(q,oldP,newP,vat,cost,change){
+ const q2=Math.max(0,q*(1+change/100)), ca=q2*newP-q*oldP;
+ const ht=vat===null?null:ca/(1+vat/100);
+ const margin=ht===null?null:cost===null?(q2===q?ht:null):ht-(q2-q)*cost;
+ return {q2,ca,ht,margin,rate:vat!==null&&cost!==null&&newP>0?100*(1-cost/(newP/(1+vat/100))):null,threshold:newP>0?100*(1-oldP/newP):null};
+}
+async function tariffFetch(sheet){
+ let rows=[],total=1;
+ for(let start=1;start<=total;start+=1000){
+  const u=window.netlifyIdentity?.currentUser?.();if(!u)throw Error('Connexion Prism nécessaire');
+  const res=await fetch('/.netlify/functions/sales-details?sheet='+encodeURIComponent(sheet)+'&start='+start,{headers:{Authorization:'Bearer '+await u.jwt()},cache:'no-store'});
+  const j=await res.json();if(!res.ok)throw Error(j.error||'Lecture des ventes impossible');
+  total=Number(j.totalRows)||(j.rows||[]).length;if(total>21000)throw Error('Historique trop volumineux pour une lecture complète');
+  rows.push(...(j.rows||[]));
+ }
+ const heads=rows.shift()||[];return rows.map(row=>Object.fromEntries(heads.map((h,i)=>[h,row[i]])));
+}
+function tariffClose(){tariffPanel?.remove();tariffPanel=null;}
+async function tariffOpen(){
+ if(tariffPanel)return;
+ const panel=tariffPanel=el(host,'div');panel.style.cssText='position:absolute;inset:0;z-index:5;background:var(--so-bg);padding:24px;overflow:auto;border-radius:inherit';
+ host.style.position='relative';
+ const top=el(panel,'div',undefined,'ng-top');el(top,'h2','Simulation tarifaire','ng-title');btn(top,'Retour aux achats','ng-close',tariffClose);
+ const content=el(panel,'div');el(content,'p','Chargement des ventes KSD…','ng-muted');
+ try{
+  if(!tariffRows){
+   const [sales,cat]=await Promise.all([tariffFetch('Ventes_Articles'),tariffFetch('Catalogue').catch(()=>[])]);
+   tariffRows=sales;tariffCatalog=cat;
+   try{tariffRecipes=await window.PrismRecipeSimulator?.tariffCosts?.()||[];}catch(e){tariffRecipeWarning='Fiches techniques indisponibles : '+e.message;}
+  }
+  if(panel!==tariffPanel)return;
+  tariffDraw(content);
+ }catch(e){if(panel===tariffPanel){content.replaceChildren();el(content,'p',e.message,'ng-alert');btn(content,'Réessayer','ng-close',()=>{tariffRows=null;tariffClose();tariffOpen();});}}
+}
+function tariffDraw(root){
+ root.replaceChildren();
+ const years=[...new Set(tariffRows.map(r=>String(r.annee||'')).filter(y=>/^20\d\d$/.test(y)))].sort().reverse();
+ if(!years.length){el(root,'p','Aucun historique de ventes disponible.','ng-alert');return;}
+ if(!years.includes(tariffYear))tariffYear=years.includes('2025')?'2025':years[0];
+ const map=new Map(), cat=new Map(tariffCatalog.map(r=>[String(r.id_article),r]));
+ let cutoff='';
+ for(const r of tariffRows){
+  if(String(r.annee)!==tariffYear||!String(r.id_article||'').trim())continue;
+  const id=String(r.id_article),a=map.get(id)||{id,name:String(r.article||id),family:String(r.famille||'Sans famille'),q:0,ca:0,ht:0,htKnown:true,price:null};
+  a.q+=tnum(r.quantite)||0;a.ca+=tnum(r.ca_ttc)||0;
+  if(tnum(r.ca_ht)===null)a.htKnown=false;else a.ht+=tnum(r.ca_ht);
+  if(tnum(r.prix_ttc)>0)a.price=tnum(r.prix_ttc);
+  map.set(id,a);
+  const d=String(r.jusqu_au||'');if(/^\d{4}-\d{2}-\d{2}/.test(d)&&d>cutoff)cutoff=d.slice(0,10);
+ }
+ const items=[...map.values()].filter(a=>a.q>0).map(a=>{
+  const c=cat.get(a.id),matches=tariffRecipes.filter(r=>norm(r.name)===norm(a.name));
+  const recipe=matches.length===1?matches[0]:null;
+  const vatRaw=tnum(c?.tva??c?.vat??c?.taux_tva);
+  const ratio=a.htKnown&&a.ht>0?100*(a.ca/a.ht-1):null;
+  const inferred=[0,5.5,10,20].find(v=>ratio!==null&&Math.abs(v-ratio)<0.35);
+  a.old=tnum(c?.prix_ttc)>0?tnum(c.prix_ttc):a.price>0?a.price:a.ca/a.q;
+  a.source=tnum(c?.prix_ttc)>0?'Catalogue KSD':a.price>0?'Tarif export KSD':'Prix moyen historique';
+  a.vat=[0,5.5,10,20].includes(vatRaw)?vatRaw:inferred??null;
+  a.cost=recipe&&Number.isFinite(recipe.cost)&&recipe.cost>=0?recipe.cost:null;
+  return a;
+ });
+ const families=[...new Set(items.map(a=>a.family))].sort((a,b)=>a.localeCompare(b,'fr'));
+ el(root,'p','Volumes de l’année exportée KSD, non annualisés'+(cutoff?' · données jusqu’au '+cutoff:'')+'. Les exports annuels ne permettent pas de reconstituer un exercice fiscal octobre–septembre.','ng-muted');
+ el(root,'p','Comparaison au tarif de référence appliqué au volume historique, pas au CA réellement encaissé. Les prix de caisse et les fiches restent inchangés.','ng-muted');
+ if(tariffRecipeWarning)el(root,'p',tariffRecipeWarning,'ng-alert');
+ const controls=el(root,'div',undefined,'ng-filters');
+ function select(opts,val,cb,label){const x=el(controls,'select',undefined,'ng-select');x.setAttribute('aria-label',label);for(const [v,t] of opts){const o=el(x,'option',t);o.value=v;}x.value=val;x.onchange=()=>cb(x.value);return x;}
+ select(years.map(y=>[y,'Année KSD '+y]),tariffYear,v=>{tariffYear=v;tariffDraw(root);},'Année des ventes');
+ select([['','Toutes familles'],...families.map(f=>[f,f])],tariffFamily,v=>{tariffFamily=v;renderList();},'Famille');
+ const searchBox=el(controls,'label',undefined,'ng-search'),q=el(searchBox,'input');q.type='search';q.placeholder='Rechercher un article…';q.value=tariffQuery;q.oninput=()=>{tariffQuery=q.value;renderList();};
+ select([['ca','CA historique'],['gain','Gain CA décroissant'],['name','Nom article']],tariffSort,v=>{tariffSort=v;renderList();},'Tri');
+ const only=el(controls,'label',' Modifiés uniquement');const check=el(only,'input');check.type='checkbox';check.checked=tariffOnly;check.onchange=()=>{tariffOnly=check.checked;renderList();};
+ const actions=el(root,'div',undefined,'ng-filters');
+ const totals=el(root,'div');totals.style.cssText='display:flex;flex-wrap:wrap;gap:12px;margin:12px 0';
+ const list=el(root,'div');list.style.cssText='overflow-x:auto';
+ const key=a=>tariffYear+'|'+a.id;
+ const get=a=>tariffDrafts.get(key(a))||{old:a.old,price:a.old,vat:a.vat,cost:a.cost,volume:0};
+ function set(a,k,v){const d={...get(a),[k]:v};tariffDrafts.set(key(a),d);}
+ const changed=a=>{const d=get(a);return d.price!==null&&d.old!==null&&(d.price!==d.old||d.volume!==0);};
+ const result=a=>{const d=get(a);return d.price===null||d.old===null?null:tariffCalc(a.q,d.old,d.price,d.vat,d.cost,d.volume||0);};
+ function summary(){
+  totals.replaceChildren();let ca=0,ht=0,margin=0,missingHT=0,missingM=0,count=0;
+  for(const a of items.filter(changed)){const x=result(a);if(!x)continue;count++;ca+=x.ca;if(x.ht===null)missingHT++;else ht+=x.ht;if(x.margin===null)missingM++;else margin+=x.margin;}
+  for(const [label,value] of [['Articles modifiés',String(count)],['Gain CA TTC',tSigned(ca)],['Gain CA HT',missingHT?'Incomplet · '+tSigned(ht):tSigned(ht)],['Gain marge matière HT',missingM?'Incomplet · '+tSigned(margin):tSigned(margin)]]){
+   const box=el(totals,'div');box.style.cssText='flex:1 1 190px;background:var(--so-panel);border:1px solid var(--so-line);padding:14px;border-radius:14px';el(box,'div',label,'ng-muted');const big=el(box,'strong',value);big.style.fontSize='22px';
+  }
+ }
+ btn(actions,'Appliquer +0,10 € aux articles affichés','ng-close',()=>{for(const a of filtered()){const d=get(a);set(a,'price',Math.round(((d.price??d.old)+0.1)*100)/100);}renderList();});
+ btn(actions,'Réinitialiser cette année','ng-close',()=>{if(!confirm('Réinitialiser les simulations de cette année ?'))return;for(const a of items)tariffDrafts.delete(key(a));renderList();});
+ btn(actions,'Exporter Excel (CSV UTF-8)','ng-close',()=>{
+  const header=['Article','Famille','Volume historique','Prix référence TTC','Nouveau prix TTC','TVA %','Coût matière HT','Variation volume %','Gain CA TTC','Gain CA HT','Gain marge HT'];
+  const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const safe=v=>/^[=+@\-]/.test(String(v))?"'"+v:v;
+  const csv=[header,...items.filter(changed).map(a=>{const d=get(a),x=result(a);return [safe(a.name),safe(a.family),a.q,d.old,d.price,d.vat,d.cost,d.volume,x.ca,x.ht,x.margin].map(v=>typeof v==='number'?String(Math.round(v*10000)/10000).replace('.',','):v);})].map(row=>row.map(quote).join(';')).join('\r\n');
+  const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const link=el(document.body,'a');link.href=url;link.download='prism-simulation-'+tariffYear+'.csv';link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+ function filtered(){return items.filter(a=>(!tariffFamily||a.family===tariffFamily)&&norm(a.name+' '+a.family).includes(norm(tariffQuery))&&(!tariffOnly||changed(a)));}
+ function renderList(){
+  summary();list.replaceChildren();
+  const data=filtered().sort((a,b)=>tariffSort==='name'?a.name.localeCompare(b.name,'fr'):tariffSort==='gain'?(result(b)?.ca||0)-(result(a)?.ca||0):b.ca-a.ca);
+  el(list,'p',data.length+' articles · les totaux incluent tous les articles modifiés, même masqués par les filtres.','ng-muted');
+  const table=el(list,'table');table.style.cssText='width:100%;border-collapse:collapse;min-width:1150px;font-size:13px';
+  const head=el(el(table,'thead'),'tr');
+  for(const h of ['Article / famille','Volume','CA historique','Réf. TTC','Nouveau TTC','TVA %','Coût HT','Vol. ± %','Δ CA TTC','Δ CA HT','Δ marge HT','Marge %','Baisse max. CA']){const th=el(head,'th',h);th.style.cssText='text-align:left;padding:9px 5px;border-bottom:1px solid var(--so-line)';}
+  const body=el(table,'tbody');
+  for(const a of data){
+   const tr=el(body,'tr');const cell=t=>{const td=el(tr,'td',t);td.style.cssText='padding:8px 5px;border-bottom:1px solid var(--so-line)';return td;};
+   const name=cell();el(name,'strong',a.name);el(name,'div',a.family,'ng-muted');el(name,'div',a.source,'ng-muted');
+   cell(qty(a.q));cell(tMoney(a.ca));
+   const fields=[['old','0.01',0,100000],['price','0.01',0,100000],['vat','0.1',0,100],['cost','0.001',0,100000],['volume','1',-100,1000]];
+   let update;
+   for(const [k,step,min,max] of fields){const td=cell();const input=el(td,'input');input.type='number';input.step=step;input.min=min;input.max=max;input.value=get(a)[k]??'';input.placeholder='—';input.title=k==='cost'?(a.cost===null?'Coût matière HT à renseigner':'Coût fiche technique, modifiable'):'Saisie de simulation';input.setAttribute('aria-label',a.name+' '+k);input.style.cssText='width:78px;background:var(--so-panel);color:var(--so-ink);border:1px solid var(--so-line);border-radius:8px;padding:7px';input.oninput=()=>{const v=tnum(input.value);if(v!==null&&(v<min||v>max))return;set(a,k,v);update();summary();};}
+   const outputs=Array.from({length:5},()=>cell('—'));
+   update=()=>{const x=result(a);const vals=x?[tSigned(x.ca),tSigned(x.ht),tSigned(x.margin),x.rate===null?'—':qty(x.rate)+' %',x.threshold===null?'—':qty(x.threshold)+' %']:['—','—','—','—','—'];outputs.forEach((c,i)=>c.textContent=vals[i]);};update();
+  }
+ }
+ renderList();
+ el(root,'p','Marge = CA HT moins coût matière. À volume constant, le gain de marge est égal au gain de CA HT même sans coût renseigné. Si le volume varie, un coût est nécessaire. Le seuil CA suppose le nouveau prix appliqué à toutes les ventes.','ng-muted');
+}
+
 function open(event){
  const d=event?.detail||{};
  if(d.reference)search=d.reference;else if(d.name)search=d.name;else if(d.supplier)search=d.supplier;
