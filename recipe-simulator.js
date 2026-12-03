@@ -477,6 +477,11 @@ window.PrismRecipeSimulator = {
     msg = 'Ajoute chaque ingrédient depuis Produits et dose-le pour 1 portion, puis enregistre.';
     render(); window.scrollTo(0, 0);
   },
+  async tariffCosts() {
+    await load();
+    if(catalogError) throw Error(catalogError);
+    return sheets.filter(s=>!s.archivedAt).map(s=>({name:s.name,cost:sheetCost(s)}));
+  },
   async costs() {
     await load();
     const out = {};
