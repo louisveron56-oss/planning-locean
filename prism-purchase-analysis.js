@@ -55,6 +55,7 @@ function pane(){
  host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.setAttribute('aria-label','Analyse des achats et négociation');
  const top=el(host,'header',undefined,'ng-top');
  el(top,'h2','Achats & négociation','ng-title');
+ btn(top,'Inflation fournisseurs','ng-close',inflationOpen);
  btn(top,'Simulation tarifaire','ng-close',tariffOpen);
  const closeBtn=btn(top,'Fermer','ng-close',close);closeBtn.setAttribute('aria-label','Fermer l’analyse des achats');
  loadingHost=el(host,'div',undefined,'ng-status');
@@ -63,7 +64,7 @@ function pane(){
  closeBtn.focus();
  if(loaded)render();else{drawLoading();fetchAll();}
 }
-function close(){tariffClose();overlay?.remove();overlay=null;host=null;summary=null;tableHost=null;detailHost=null;loadingHost=null;document.documentElement.classList.remove('ng-open');try{lastFocus?.focus?.();}catch(_){}}
+function close(){inflationClose();tariffClose();overlay?.remove();overlay=null;host=null;summary=null;tableHost=null;detailHost=null;loadingHost=null;document.documentElement.classList.remove('ng-open');try{lastFocus?.focus?.();}catch(_){}}
 function drawLoading(){
  if(!loadingHost)return;loadingHost.replaceChildren();
  const box=el(loadingHost,'div',undefined,'ng-loading');
@@ -376,6 +377,111 @@ function drawGlass(body,p){
  update();
 }
 
+let tariffProjection=null;
+
+/* Inflation fournisseurs — scénario local par période et référence facturée. */
+let inflationPanel=null, inflationDrafts=new Map(), inflationQuery='', inflationSupplier='', inflationOnly=false, inflationSort='budget', inflationPage=0;
+let inflationYear=null, inflationBasis=null, inflationRange=null;
+const inflationKey=p=>inflationBasis+'|'+inflationRange.start+'|'+inflationRange.end+'|'+key(p);
+function inflationCalc(q,old,announced,negotiated){
+ const final=negotiated===null?announced:negotiated;
+ return {gross:q*(announced-old),saving:q*(announced-final),net:q*(final-old),final};
+}
+function inflationClose(){inflationPanel?.remove();inflationPanel=null;}
+async function inflationOpen(){
+ if(inflationPanel||!host)return;
+ const panel=inflationPanel=el(host,'div');host.style.position='relative';panel.style.cssText='position:absolute;inset:0;z-index:5;background:var(--so-bg);padding:24px;overflow:auto;border-radius:inherit';
+ const top=el(panel,'div',undefined,'ng-top');el(top,'h2','Inflation fournisseurs','ng-title');btn(top,'Retour aux achats','ng-close',inflationClose);
+ const root=el(panel,'div');el(root,'p','Chargement des factures…','ng-muted');
+ if(!loaded)await fetchAll();
+ if(panel!==inflationPanel)return;
+ if(!loaded){root.replaceChildren();el(root,'p','Historique indisponible.','ng-alert');btn(root,'Réessayer','ng-close',()=>{inflationClose();inflationOpen();});return;}
+ inflationDraw(root);
+}
+function inflationDraw(root){
+ root.replaceChildren();
+ const years=availableYears();
+ if(!years.length){el(root,'p','Aucun historique exploitable.','ng-alert');return;}
+ if(inflationBasis!==periodMode||!years.includes(inflationYear)){inflationYear=years.includes(2025)?2025:years[0];inflationBasis=periodMode;}
+ inflationRange=periodRange(inflationYear);
+ const items=productsFor(inflationYear).filter(p=>p.quantity>0&&p.amountHT>=0);
+ const monthsPresent=new Set(entries.filter(x=>inPeriod(x,inflationYear)).map(rowMonth)).size;
+ el(root,'p','Base : '+periodText(inflationYear)+' · '+monthsPresent+'/'+periodMonths(inflationYear).length+' mois avec factures. Quantités historiques non annualisées.','ng-muted');
+ el(root,'p','Saisis le nouveau tarif annoncé puis, si besoin, le tarif obtenu après négociation. Les deux sont comparés au prix moyen HT facturé de référence, modifiable. Aucun prix réel ne change.','ng-muted');
+ el(root,'p','Attention : les quantités positives incluent éventuellement des unités gratuites. Vérifie le volume facturé exposé à la hausse, les avoirs, droits, conditionnements et accords commerciaux.','ng-alert');
+ const controls=el(root,'div',undefined,'ng-filters');
+ function select(opts,val,cb,label){const x=el(controls,'select',undefined,'ng-select');x.setAttribute('aria-label',label);for(const [v,t] of opts){const o=el(x,'option',t);o.value=v;}x.value=val;x.onchange=()=>cb(x.value);}
+ select([['fiscal','Exercice comptable'],['civil','Année civile'],['custom','Période personnalisée (achats)']],periodMode,v=>{periodMode=v;writePeriod(v);inflationPage=0;inflationDraw(root);},'Type de période');
+ select(years.map(y=>[String(y),String(y)]),String(inflationYear),v=>{inflationYear=Number(v);inflationPage=0;inflationDraw(root);},'Année de référence');
+ const suppliers=[...new Set(items.map(p=>p.supplier))].sort((a,b)=>a.localeCompare(b,'fr'));
+ select([['','Tous fournisseurs'],...suppliers.map(v=>[v,tidySupplier(v)])],inflationSupplier,v=>{inflationSupplier=v;inflationPage=0;renderList();},'Fournisseur');
+ const sb=el(controls,'label',undefined,'ng-search'),q=el(sb,'input');q.type='search';q.placeholder='Produit, référence…';q.value=inflationQuery;q.oninput=()=>{inflationQuery=q.value;inflationPage=0;renderList();};
+ select([['budget','Budget historique'],['impact','Surcoût net décroissant'],['gross','Hausse annoncée décroissante']],inflationSort,v=>{inflationSort=v;inflationPage=0;renderList();},'Tri');
+ const only=el(controls,'label',' Modifiés uniquement ');const check=el(only,'input');check.type='checkbox';check.checked=inflationOnly;check.onchange=()=>{inflationOnly=check.checked;inflationPage=0;renderList();};
+ const actions=el(root,'div',undefined,'ng-filters'),totals=el(root,'div',undefined,'ng-kpis'),projection=el(root,'div'),list=el(root,'div');list.style.overflowX='auto';
+ const get=p=>inflationDrafts.get(inflationKey(p))||{q:p.quantity,old:p.amountHT/p.quantity,announced:null,negotiated:null};
+ const set=(p,k,v)=>inflationDrafts.set(inflationKey(p),{...get(p),[k]:v});
+ const result=p=>{const d=get(p);return [d.q,d.old,d.announced].every(v=>Number.isFinite(v)&&v>=0)?inflationCalc(d.q,d.old,d.announced,d.negotiated):null;};
+ const changed=p=>inflationDrafts.has(inflationKey(p));
+ function totalsCalc(){let gross=0,saving=0,net=0,count=0,invalid=0,budget=0;
+  for(const p of items.filter(changed)){const x=result(p);if(!x){invalid++;continue;}const d=get(p);gross+=x.gross;saving+=x.saving;net+=x.net;budget+=d.q*d.old;count++;}
+  return {gross,saving,net,count,invalid,budget};
+ }
+ function summary(){
+  const t=totalsCalc();totals.replaceChildren();
+  for(const [label,value] of [['Références simulées',String(t.count)+(t.invalid?' · '+t.invalid+' incomplète(s)':'')],['Surcoût annoncé HT',tSigned(t.gross)],['Gain de négociation HT',tSigned(t.saving)],['Impact net sur marge HT',tSigned(-t.net)]]){
+   const b=el(totals,'div',undefined,'ng-kpi');el(b,'span',label,'ng-kpi-label');el(b,'strong',value,'ng-kpi-value');
+  }
+  projection.replaceChildren();
+  const box=el(projection,'div');box.style.cssText='background:var(--so-panel);border:1px solid var(--so-line);padding:14px;border-radius:14px;margin:12px 0';
+  el(box,'h3','Projection de marge');
+  el(box,'p','Inflation annoncée '+tSigned(-t.gross)+' · négociations '+tSigned(t.saving)+' · solde achats '+tSigned(-t.net));
+  const card=tariffProjection;
+  if(card&&card.count){
+   el(box,'p','Carte KSD '+card.year+' : '+tSigned(card.margin)+' de marge calculable'+(card.missing?' · '+card.missing+' article(s) incomplet(s)':'')+(card.variable?' · volumes variables':''));
+   const aligned=inflationBasis==='civil'&&String(inflationYear)===String(card.year)&&!card.variable&&monthsPresent===12&&card.complete;
+   if(aligned&&!card.missing&&!t.invalid)el(box,'strong','Impact net indicatif (périmètres saisis) : '+tSigned(card.margin-t.net));
+   else el(box,'p','Pas de total consolidé automatique : périodes potentiellement différentes, volumes variables, historiques incomplets ou coûts manquants.','ng-alert');
+  }else el(box,'p','Aucune simulation de carte active.','ng-muted');
+  btn(box,'Ouvrir la simulation tarifaire','ng-close',()=>{inflationClose();tariffOpen();});
+ }
+ function filtered(){return items.filter(p=>(!inflationSupplier||p.supplier===inflationSupplier)&&norm([p.description,p.reference,p.supplier,p.unit].join(' ')).includes(norm(inflationQuery))&&(!inflationOnly||changed(p)));}
+ const group=el(actions,'input');group.type='number';group.step='0.1';group.placeholder='Hausse %';group.setAttribute('aria-label','Hausse groupée en pourcentage');group.style.cssText='width:110px;padding:10px';
+ btn(actions,'Appliquer % au filtre', 'ng-close',()=>{const v=tnum(group.value),rows=filtered();if(v===null||v<0||v>1000||!rows.length)return;if(!confirm('Appliquer +'+v+' % à '+rows.length+' références filtrées ? Les prix annoncés et négociés de ces lignes seront remplacés.'))return;for(const p of rows){const d=get(p);set(p,'announced',Math.round(d.old*(1+v/100)*10000)/10000);set(p,'negotiated',null);}renderList();});
+ btn(actions,'Réinitialiser la période','ng-close',()=>{if(confirm('Effacer les simulations de cette période ?')){for(const p of items)inflationDrafts.delete(inflationKey(p));renderList();}});
+ btn(actions,'Exporter CSV','ng-close',()=>{
+  const header=['Fournisseur','Référence','Produit','Unité facturée','Quantité historique','Volume exposé','Prix référence HT','Tarif annoncé HT','Tarif négocié HT','Surcoût annoncé','Gain négociation','Surcoût net'];
+  const safe=v=>/^[=+@\-\t\r]/.test(String(v))?"'"+v:v;
+  const rows=items.filter(changed).map(p=>{const d=get(p),x=result(p);return [safe(p.supplier),safe(p.reference),safe(p.description),safe(p.unit),p.quantity,d.q,d.old,d.announced,d.negotiated,x?.gross,x?.saving,x?.net];});
+  const csv=[header,...rows].map(row=>row.map(v=>'"'+String(typeof v==='number'?Math.round(v*10000)/10000:v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=el(document.body,'a');a.href=url;a.download='prism-inflation-'+inflationYear+'.csv';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+ function renderList(){
+  summary();list.replaceChildren();
+  const rows=filtered().sort((a,b)=>inflationSort==='impact'?(result(b)?.net||0)-(result(a)?.net||0):inflationSort==='gross'?(result(b)?.gross||0)-(result(a)?.gross||0):b.amountHT-a.amountHT);
+  inflationPage=Math.min(inflationPage,Math.max(0,Math.ceil(rows.length/60)-1));
+  el(list,'p',rows.length+' références · totaux de toutes les références simulées, filtres inclus ou non.','ng-muted');
+  const pager=el(list,'div',undefined,'ng-filters');const prev=btn(pager,'←','ng-close',()=>{inflationPage--;renderList();});prev.disabled=inflationPage===0;el(pager,'span',(inflationPage+1)+' / '+Math.max(1,Math.ceil(rows.length/60)));const next=btn(pager,'→','ng-close',()=>{inflationPage++;renderList();});next.disabled=(inflationPage+1)*60>=rows.length;
+  const table=el(list,'table');table.style.cssText='width:100%;border-collapse:collapse;min-width:1100px;font-size:13px';
+  const head=el(el(table,'thead'),'tr');for(const h of ['Produit / fournisseur','Volume historique','Volume exposé','Réf. HT / unité','Annoncé HT','Négocié HT','Hausse %','Surcoût annoncé','Gain négo','Δ marge HT']){const th=el(head,'th',h);th.style.cssText='text-align:left;padding:9px 5px;border-bottom:1px solid var(--so-line)';}
+  const body=el(table,'tbody');
+  for(const p of rows.slice(inflationPage*60,(inflationPage+1)*60)){
+   const tr=el(body,'tr'),cell=t=>{const td=el(tr,'td',t);td.style.cssText='padding:8px 5px;border-bottom:1px solid var(--so-line)';return td;};
+   const name=cell();el(name,'strong',tidy(p.description));el(name,'div',tidySupplier(p.supplier)+' · '+p.reference+' · '+p.unit,'ng-muted');if(p.flagged||p.dutyMissing)el(name,'div','Données à vérifier','ng-alert');
+   cell(qty(p.quantity)+' '+p.unit);
+   let update;
+   for(const [k,step] of [['q','0.01'],['old','0.0001'],['announced','0.0001'],['negotiated','0.0001']]){
+    const input=el(cell(),'input');input.type='number';input.min='0';input.step=step;input.value=get(p)[k]??'';input.placeholder='—';input.setAttribute('aria-label',p.description+' '+k);input.style.cssText='width:90px;padding:7px;background:var(--so-panel);color:var(--so-ink);border:1px solid var(--so-line);border-radius:8px';
+    input.oninput=()=>{const v=tnum(input.value);if(v!==null&&v<0)return;set(p,k,v);update();summary();};
+   }
+   const out=Array.from({length:4},()=>cell('—'));
+   update=()=>{const d=get(p),x=result(p);const values=x?[d.old>0?qty((d.announced/d.old-1)*100)+' %':'—',tSigned(x.gross),tSigned(x.saving),tSigned(-x.net)]:['—','—','—','—'];out.forEach((c,i)=>c.textContent=values[i]);};update();
+  }
+ }
+ renderList();
+ el(root,'p','Surcoût annoncé = volume exposé × (tarif annoncé − référence). Gain négocié = volume exposé × (annoncé − négocié). Impact net marge = −surcoût annoncé + gain négocié. Le tarif négocié vide signifie que le tarif annoncé reste applicable. Simulation à volume constant, hors charges fixes.','ng-muted');
+}
+
 /* Simulation tarifaire — lecture seule, scénario de carte indépendant des achats. */
 let tariffPanel=null, tariffRows=null, tariffCatalog=[], tariffRecipes=[], tariffRecipeWarning='', tariffDrafts=new Map(), tariffYear='', tariffQuery='', tariffFamily='', tariffOnly=false, tariffSort='ca';
 const tnum=v=>v==null||String(v).trim()===''?null:num(String(v).replace(/[\s€]/g,''));
@@ -403,7 +509,7 @@ async function tariffOpen(){
  if(tariffPanel)return;
  const panel=tariffPanel=el(host,'div');panel.style.cssText='position:absolute;inset:0;z-index:5;background:var(--so-bg);padding:24px;overflow:auto;border-radius:inherit';
  host.style.position='relative';
- const top=el(panel,'div',undefined,'ng-top');el(top,'h2','Simulation tarifaire','ng-title');btn(top,'Retour aux achats','ng-close',tariffClose);
+ const top=el(panel,'div',undefined,'ng-top');el(top,'h2','Simulation tarifaire','ng-title');btn(top,'Inflation fournisseurs','ng-close',()=>{tariffClose();inflationOpen();});btn(top,'Retour aux achats','ng-close',tariffClose);
  const content=el(panel,'div');el(content,'p','Chargement des ventes KSD…','ng-muted');
  try{
   if(!tariffRows){
@@ -465,6 +571,7 @@ function tariffDraw(root){
  function summary(){
   totals.replaceChildren();let ca=0,ht=0,margin=0,missingHT=0,missingM=0,count=0;
   for(const a of items.filter(changed)){const x=result(a);if(!x)continue;count++;ca+=x.ca;if(x.ht===null)missingHT++;else ht+=x.ht;if(x.margin===null)missingM++;else margin+=x.margin;}
+  tariffProjection={year:tariffYear,count,margin,missing:missingM,variable:items.filter(changed).some(a=>get(a).volume!==0),complete:cutoff>=tariffYear+'-12-31'};
   for(const [label,value] of [['Articles modifiés',String(count)],['Gain CA TTC',tSigned(ca)],['Gain CA HT',missingHT?'Incomplet · '+tSigned(ht):tSigned(ht)],['Gain marge matière HT',missingM?'Incomplet · '+tSigned(margin):tSigned(margin)]]){
    const box=el(totals,'div');box.style.cssText='flex:1 1 190px;background:var(--so-panel);border:1px solid var(--so-line);padding:14px;border-radius:14px';el(box,'div',label,'ng-muted');const big=el(box,'strong',value);big.style.fontSize='22px';
   }
