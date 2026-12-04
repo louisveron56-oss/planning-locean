@@ -1201,10 +1201,10 @@ body.auth-locked.auth-widget-open #authGate{display:none!important}
     <span class="brand-name">L'OCÉAN</span>
     <span class="brand-sub">— Planning équipe</span>
   </div>
-  <div class="prism-establishments no-print" role="group" aria-label="Établissements — seul L'Océan est connecté">
+  <div class="prism-establishments no-print" role="group" aria-label="Établissements">
     <button type="button" aria-pressed="true" title="Données de L'Océan">L'Océan</button>
     <button type="button" disabled title="À brancher — données non disponibles">L'Escale</button>
-    <button type="button" disabled title="À brancher — données non disponibles">COCO</button>
+    <button type="button" aria-pressed="false" title="Espace COCO" onclick="openPrismCoco()">COCO</button>
     <button type="button" disabled title="À brancher — données non disponibles">Groupe</button>
   </div>
 </header>
@@ -5440,5 +5440,51 @@ window.addEventListener('beforeunload',function(){
 <script src="./prism-recipe-archive.js?v=20261112-5"></script>
 <script src="./prism-menu-engineering-sales.js?v=20261112-1"></script>
 <script src="./prism-performance-serveurs.js?v=20261128-1"></script>
+
+<style>
+#prism-coco-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#f6f5f2;color:#292b30;font:inherit;overflow:auto}
+#prism-coco-dialog::backdrop{background:#222}
+#prism-coco-dialog .cc-wrap{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}
+#prism-coco-dialog .cc-head,#prism-coco-dialog .cc-tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+#prism-coco-dialog .cc-head h2{margin:0;flex:1}
+#prism-coco-dialog button{font:inherit;cursor:pointer;border:1px solid #d5d5d5;border-radius:9px;padding:12px 20px;background:white;color:#292b30}
+#prism-coco-dialog .cc-tabs button[data-view="summer"]{background:#2855a5;color:white;min-width:76px}
+#prism-coco-dialog .cc-tabs button[data-view="winter"]{background:#79503a;color:white;min-width:76px}
+#prism-coco-dialog .cc-tabs button[aria-pressed="true"]{outline:2px solid #333;outline-offset:3px}
+#prism-coco-dialog .cc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+#prism-coco-dialog .cc-card{background:white;border:1px solid #e1dfdb;border-radius:12px;padding:20px;border-top:3px solid var(--cc-accent,#888)}
+#prism-coco-dialog .cc-card strong{display:block;font-size:24px;margin-top:12px}
+#prism-coco-dialog .cc-note{color:#62666c;margin:18px 0;line-height:1.5}
+</style>
+<dialog id="prism-coco-dialog" aria-labelledby="cc-title">
+<div class="cc-wrap">
+<div class="cc-head"><h2 id="cc-title">Prism · COCO</h2><button type="button" id="cc-return">Retour à L’Océan</button></div>
+<div class="cc-tabs" role="group" aria-label="Périmètre COCO">
+<button type="button" data-view="global" aria-pressed="true">Vue globale</button>
+<button type="button" data-view="summer" aria-label="Activité estivale" title="Activité estivale" aria-pressed="false">&nbsp;</button>
+<button type="button" data-view="winter" aria-label="Activité hivernale" title="Activité hivernale" aria-pressed="false">&nbsp;</button>
+</div>
+<h3>Tableau de bord</h3>
+<p class="cc-note">Espace analytique indépendant. Les données de L’Océan ne sont pas reprises dans cette vue.</p>
+<div class="cc-grid" id="cc-kpis"></div>
+<h3 style="margin-top:30px">Modules COCO</h3>
+<div class="cc-grid" id="cc-modules"></div>
+<p class="cc-note">Première structure : import des factures et fiches techniques à connecter. Les ventes KSD seront intégrées ultérieurement.</p>
+</div>
+</dialog>
+<script>
+(function(){
+'use strict';
+const d=document.getElementById('prism-coco-dialog');
+const colors={global:'#888888',summer:'#2855a5',winter:'#79503a'};
+function card(host,label,value){const e=document.createElement('div');e.className='cc-card';const a=document.createElement('span');a.textContent=label;const b=document.createElement('strong');b.textContent=value;e.append(a,b);host.append(e);}
+function render(view){d.style.setProperty('--cc-accent',colors[view]);d.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));const k=d.querySelector('#cc-kpis'),m=d.querySelector('#cc-modules');k.replaceChildren();m.replaceChildren();['Chiffre d’affaires HT','Achats HT','Marge brute','Ratio matière','Masse salariale','Résultat d’exploitation'].forEach(x=>card(k,x,'—'));['Historique des achats','Audit factures','Fournisseurs','Produits','Fiches techniques','Ventes par article','Analyses de marge','Négociations et simulations'].forEach(x=>card(m,x,'À connecter'));}
+window.openPrismCoco=function(){if(document.body.classList.contains('auth-locked')||!window.netlifyIdentity?.currentUser())return;if(!d.open){render('global');d.showModal();}};
+d.querySelector('#cc-return').addEventListener('click',()=>d.close());
+d.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>render(b.dataset.view)));
+new MutationObserver(()=>{if(d.open&&document.body.classList.contains('auth-locked'))d.close();}).observe(document.body,{attributes:true,attributeFilter:['class']});
+})();
+</script>
+
 </body>
 </html>
