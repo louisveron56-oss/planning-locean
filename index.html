@@ -1088,7 +1088,7 @@ body.auth-locked.auth-widget-open #authGate{display:none!important}
 <link rel="stylesheet" href="./prism-premium-dark.css?v=3">
 <link rel="stylesheet" href="./prism-unified-catalog.css?v=1">
 <link rel="stylesheet" href="./prism-fiches-techniques.css?v=4">
-<script src="./prism-refonte.js?v=20261123-fiscal-home"></script>
+<script src="./prism-refonte.js?v=20261204-coco2"></script>
 <link rel="stylesheet" href="./prism-topbar.css?v=2">
 <link rel="stylesheet" href="./prism-ventes-articles.css?v=5">
 <script src="./prism-topbar.js?v=5" defer></script>
@@ -5480,6 +5480,9 @@ const colors={global:'#888888',summer:'#2855a5',winter:'#79503a'};
 function card(host,label,value){const e=document.createElement('div');e.className='cc-card';const a=document.createElement('span');a.textContent=label;const b=document.createElement('strong');b.textContent=value;e.append(a,b);host.append(e);}
 function render(view){d.style.setProperty('--cc-accent',colors[view]);d.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));const k=d.querySelector('#cc-kpis'),m=d.querySelector('#cc-modules');k.replaceChildren();m.replaceChildren();['Chiffre d’affaires HT','Achats HT','Marge brute','Ratio matière','Masse salariale','Résultat d’exploitation'].forEach(x=>card(k,x,'—'));['Historique des achats','Audit factures','Fournisseurs','Produits','Fiches techniques','Ventes par article','Analyses de marge','Négociations et simulations'].forEach(x=>card(m,x,'À connecter'));}
 window.openPrismCoco=function(){if(document.body.classList.contains('auth-locked')||!window.netlifyIdentity?.currentUser())return;if(!d.open){render('global');d.showModal();}};
+function unlockCoco(){document.querySelectorAll('.prism-establishments button,.prism-site-option').forEach(b=>{if(!/^COCO(?:\\s*à brancher)?$/i.test(b.textContent.trim()))return;if(b.disabled)b.disabled=false;const em=b.querySelector('em');if(em)em.remove();b.title='Espace COCO';if(!b.dataset.cocoReady){b.dataset.cocoReady='1';b.addEventListener('click',()=>window.openPrismCoco());}});}
+unlockCoco();
+new MutationObserver(unlockCoco).observe(document.body,{childList:true,subtree:true});
 d.querySelector('#cc-return').addEventListener('click',()=>d.close());
 d.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>render(b.dataset.view)));
 new MutationObserver(()=>{if(d.open&&document.body.classList.contains('auth-locked'))d.close();}).observe(document.body,{attributes:true,attributeFilter:['class']});
