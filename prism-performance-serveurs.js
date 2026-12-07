@@ -103,6 +103,21 @@ async function loadZ() {
  } catch (_) { zRows = []; }
  render();
 }
+// Panier cuisine par couvert : CA des familles cuisine du serveur ÷ ses couverts (le bar est exclu).
+const BOISSONS = /ALCOOL|APERITIF|B\.?CHAUDE|BIERE|CIDRE|COCKTAIL|EAUX?\b|PICHET|PRESSION|SODA|VIN|WHISK|DIGESTIF|CAFE|THE\b|HOTEL|^\*+$/i;
+function isCuisine(f) {
+ const code = f.code == null || f.code === '' ? NaN : Number(f.code);
+ if (Number.isFinite(code)) return code >= 31 && code <= 55;
+ return !BOISSONS.test(String(f.famille || ''));
+}
+function panierCuisine(name, covers) {
+ const r = range();
+ if (!covers || !artData || !r || artKey !== r.from + '|' + r.to) return null;
+ const d = artData.serveurs.find(x => x.serveur === name);
+ if (!d) return null;
+ const ca = d.familles.filter(isCuisine).reduce((t, f) => t + (f.ca_ttc || 0), 0);
+ return ca > 0 ? ca / covers : null;
+}
 function zStats() {
  const r = range();
  if (!r || !zRows || !zRows.length) return null;
@@ -285,7 +300,7 @@ function renderDaily(root) {
   const track = el('span', 'pas-share'), fill = el('span', 'pas-share-fill');
   fill.style.width = Math.max(2, s.ca / max * 100) + '%'; track.append(fill);
   main.append(track);
-  main.append(el('span', 'pas-server-meta', nf.format(s.articles) + ' articles · ' + (s.covers ? nf.format(s.covers) + ' couverts saisis' : 'pas de couvert')));
+  main.append(el('span', 'pas-server-meta', nf.format(s.articles) + ' articles · ' + (s.covers ? nf.format(s.covers) + ' couverts saisis' + (panierCuisine(s.name, s.covers) != null ? ' · panier cuisine ' + eur2.format(panierCuisine(s.name, s.covers)) + ' / couv.' : '') : 'pas de couvert')));
   const amount = el('span', 'pas-server-amount');
   amount.append(el('strong', '', money(s.ca)), el('small', '', total ? pct.format(s.ca / total * 100) + ' %' : ''));
   row.append(rank, main, amount, el('span', 'pas-chevron', openServer === s.name ? '−' : '+'));
@@ -294,7 +309,7 @@ function renderDaily(root) {
   grid.append(card);
  });
  root.append(grid);
- root.append(el('p', 'pas-muted pas-foot', 'CA attribué au compte de caisse KSD (TTC), bar compris. Couverts et ticket moyen salle : ceux du Z de caisse (CA en salle ÷ couverts). Pas encore rapporté aux heures travaillées.'));
+ root.append(el('p', 'pas-muted pas-foot', 'CA attribué au compte de caisse KSD (TTC), bar compris. Couverts et ticket moyen salle : ceux du Z de caisse (CA en salle ÷ couverts). Panier cuisine = CA plats, entrées, desserts et menus du serveur ÷ ses couverts (bar exclu). Pas encore rapporté aux heures travaillées.'));
 }
 function render(){
  const root=document.getElementById('pas-root');if(!root)return;root.replaceChildren();
