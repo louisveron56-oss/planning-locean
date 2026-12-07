@@ -353,6 +353,10 @@ const CSS = `
 .pas-datenav{display:flex;align-items:center;gap:6px}
 .pas-datenav .pas-icon{width:38px;height:38px;padding:0;font-size:18px;border:1px solid var(--border);background:var(--card);color:var(--text)}
 .pas-date,.pas-controls select,.pas-controls input[type=search]{font:inherit;font-size:13px;height:38px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:var(--card);color:var(--text)}
+.pas-root .pas-date{color:var(--text)!important;-webkit-text-fill-color:var(--text)!important;background:var(--card)!important;border:1px solid var(--border)!important;font-weight:500}
+.pas-root .pas-date::-webkit-datetime-edit,.pas-root .pas-date::-webkit-datetime-edit-fields-wrapper{color:var(--text)}
+html[data-theme="dark"] .pas-root .pas-date{color-scheme:dark}
+html[data-theme="light"] .pas-root .pas-date{color-scheme:light}
 .pas-hero{background:var(--so-hero);color:var(--so-on-hero);border-radius:24px;padding:24px 26px;margin-bottom:22px}
 .pas-hero-label{display:block;font-size:13px;color:var(--so-on-hero2)}
 .pas-hero-label::first-letter{text-transform:uppercase}
