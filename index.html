@@ -1151,6 +1151,7 @@ body.auth-locked.auth-widget-open #authGate{display:none!important}
           <button class="app-nav-item" data-page="planning" onclick="navigateApp('planning')"><span class="app-nav-icon">▦</span>Planning</button>
           <button class="app-nav-item" data-page="pointage" onclick="navigateApp('pointage')"><span class="app-nav-icon">◷</span>Pointage</button>
           <button class="app-nav-item" data-page="team" onclick="navigateApp('team')"><span class="app-nav-icon">◉</span>Collaborateurs</button>
+          <button class="app-nav-item" data-page="payroll" onclick="navigateApp('payroll')"><span class="app-nav-icon">€</span>Masse salariale</button>
         </div>
       </details>
 
@@ -1776,6 +1777,12 @@ body.auth-locked.auth-widget-open #authGate{display:none!important}
       </div>
       <p class="teamperf-roadmap-foot">Mémos de conception uniquement : aucune connexion, aucun accès salarié et aucun intéressement ne sont encore activés. L'analyse d'intéressement et la récupération de l'historique employés sont déjà évoquées plus haut, sans être dupliquées ici.</p>
     </section>
+  </div>
+</section>
+
+<section class="module-page no-print" id="module-payroll" data-module="payroll">
+  <div class="module-shell">
+    <div class="module-title">Masse salariale</div>
   </div>
 </section>
 
@@ -3095,6 +3102,7 @@ function setHeaderMode(page){
     posimport:'— Import caisse',
     sales:'— Analyse des ventes',
     teamperf:'— Performance équipe',
+    payroll:'— Masse salariale',
     dashboard:'— Tableau de bord',
     reports:'— Rapports & exports',
     articles:'— Ventes par article',
