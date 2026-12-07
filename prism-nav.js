@@ -26,13 +26,10 @@ const SECTIONS = [
  ] },
  { id: 'ventes', label: 'Ventes', icon: 'ventes', items: [
   { page: 'sales', label: "Vue d'ensemble", tab: '#module-sales .sales-subtab[data-subtab="overview"]' },
-  { page: 'teamperf', label: 'Top articles', view: { focus: 'articles' } },
-  { page: 'teamperf', label: 'Serveurs', view: { focus: 'serveurs' } },
+  { page: 'top-articles', label: 'Top articles' },
+  { page: 'teamperf', label: 'Serveurs' },
   { page: 'articles', label: "Articles · par année" },
   { page: 'sales', label: 'Encaissements & CB', tab: '#module-sales .sales-subtab[data-subtab="payments"]' },
- ], shortcuts: [
-  { page: 'teamperf', label: 'Top articles de la semaine', view: { focus: 'articles', period: '7j' } },
-  { page: 'teamperf', label: 'Articles par serveur', view: { focus: 'serveurs', period: '7j' } },
  ] },
  { id: 'renta', label: 'Rentabilité', icon: 'renta', items: [
   { page: 'costs', label: 'Ratio matière' },
@@ -53,7 +50,8 @@ const SECTIONS = [
   { page: 'stocks', label: 'Stocks' },
  ] },
  { id: 'carte', label: 'Carte', icon: 'carte', items: [
-  { page: 'menu', label: 'Fiches techniques & recettes' },
+  { page: 'recipe-archive', label: 'Fiches techniques' },
+  { page: 'menu', label: 'Recettes & simulateur de prix' },
  ] },
  { id: 'equipe', label: 'Équipe', icon: 'equipe', items: [
   { page: 'planning', label: 'Planning' },
