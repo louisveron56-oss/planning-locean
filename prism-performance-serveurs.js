@@ -262,9 +262,6 @@ function renderDaily(root) {
   return;
  }
 
- // Top articles, tous serveurs (servers-articles)
- renderTopArticles(root);
-
  // Classement
  const head = el('div', 'pas-listhead');
  head.id = 'pas-classement';

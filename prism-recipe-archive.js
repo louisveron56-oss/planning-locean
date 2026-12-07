@@ -312,11 +312,14 @@ window.PrismFichesLivrets = {
 /* ---------- Montage ---------- */
 function boot() {
   const target = document.querySelector('.prism-native-nav [data-page="menu"]');
-  if (!target || document.getElementById('module-' + PAGE)) return;
-  const nav = document.createElement('button'); nav.type = 'button'; nav.className = 'app-nav-item'; nav.dataset.page = PAGE;
-  nav.innerHTML = '<span class="app-nav-icon">▤</span>Fiches techniques';
-  nav.addEventListener('click', () => { window.navigateApp(PAGE); load(); });
-  target.insertAdjacentElement('afterend', nav);
+  if (document.getElementById('module-' + PAGE)) return;
+  // La page existe même sans l'ancien menu (navigation : prism-nav.js › Carte › Fiches techniques).
+  if (target) {
+    const nav = document.createElement('button'); nav.type = 'button'; nav.className = 'app-nav-item'; nav.dataset.page = PAGE;
+    nav.innerHTML = '<span class="app-nav-icon">▤</span>Fiches techniques';
+    nav.addEventListener('click', () => { window.navigateApp(PAGE); load(); });
+    target.insertAdjacentElement('afterend', nav);
+  }
   const page = document.createElement('section'); page.className = 'module-page'; page.id = 'module-' + PAGE; page.dataset.module = PAGE;
   root = el(page, 'div', 'module-shell prism-fiches-livrets');
   const existing = document.getElementById('module-menu');

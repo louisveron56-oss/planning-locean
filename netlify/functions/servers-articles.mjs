@@ -79,6 +79,6 @@ export default async function (req) {
   return response({
     from: from || firstDay, to: to || lastDay, disponible: { du: firstDay, au: lastDay },
     jours: days.size, z: zs.size, ca_ttc: round(out.reduce((t, s) => t + s.ca_ttc, 0)), serveurs: out,
-    articles: [...allArticles.values()].map(a => ({ ...a, ca_ttc: round(a.ca_ttc), quantite: round(a.quantite, 3) })).sort((a, b) => b.ca_ttc - a.ca_ttc).slice(0, 50), cache: cacheInfo(cached),
+    articles: [...allArticles.values()].map(a => ({ ...a, ca_ttc: round(a.ca_ttc), quantite: round(a.quantite, 3) })).sort((a, b) => b.ca_ttc - a.ca_ttc), cache: cacheInfo(cached),
   });
 }
