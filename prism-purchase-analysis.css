@@ -7,7 +7,7 @@ html.ng-open{overflow:hidden}
 .ng-panel :is(button,input,select,summary):focus-visible{outline:2px solid var(--so-gold);outline-offset:2px}
 .ng-muted{color:var(--so-ink3);font-size:13px}
 .ng-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
-.ng-title{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:34px;letter-spacing:-.02em;line-height:1.1}
+.ng-title{margin:0;font-family:Merriweather,Georgia,serif;font-weight:600;font-size:34px;letter-spacing:-.02em;line-height:1.1}
 .ng-close{min-height:44px;padding:0 20px;border:1px solid var(--so-line);border-radius:999px;background:var(--so-panel);font-weight:500}
 .ng-close:hover{background:var(--so-panel2)}
 .ng-status:empty{display:none}
@@ -29,7 +29,7 @@ html.ng-open{overflow:hidden}
 .ng-kpis{display:grid;grid-template-columns:1.6fr repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .ng-kpi{display:flex;flex-direction:column;gap:4px;padding:16px 20px;border-radius:24px;background:var(--so-panel);border:1px solid var(--so-line);min-width:0}
 .ng-kpi-label{font-size:13px;color:var(--so-ink3)}
-.ng-kpi-value{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums}
+.ng-kpi-value{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums}
 .ng-kpi-hero{background:var(--so-hero);border-color:var(--so-hero);color:var(--so-on-hero)}
 .ng-kpi-hero .ng-kpi-label{color:var(--so-on-hero2)}
 .ng-kpi-hero .ng-kpi-value{font-size:32px;color:var(--so-gold)}
@@ -48,7 +48,7 @@ html.ng-open{overflow:hidden}
 .ng-row-name{font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
 .ng-row-sub{font-size:12px;color:var(--so-ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ng-row-value{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:84px}
-.ng-row-amount{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ng-row-amount{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ng-row-bar{display:block;width:72px;height:4px;border-radius:999px;background:var(--so-line);overflow:hidden}
 .ng-row-bar span{display:block;height:100%;border-radius:999px;background:var(--so-gold)}
 .ng-pill{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font:600 11px/1.6 Inter,sans-serif;vertical-align:1px;white-space:nowrap}
@@ -60,7 +60,7 @@ html.ng-open{overflow:hidden}
 
 .ng-detail{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px}
 .ng-detail-head{display:flex;flex-direction:column;gap:4px}
-.ng-detail-title{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:28px;line-height:1.15;letter-spacing:-.02em}
+.ng-detail-title{margin:0;font-family:Merriweather,Georgia,serif;font-weight:600;font-size:28px;line-height:1.15;letter-spacing:-.02em}
 .ng-detail-head .ng-muted{margin:0}
 .ng-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .ng-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 8px;border:1px solid var(--so-line);border-radius:999px;background:var(--so-panel);font-weight:500!important;color:var(--so-ink2)!important}
@@ -71,7 +71,7 @@ html.ng-open{overflow:hidden}
 
 .ng-hero{display:flex;flex-direction:column;gap:6px;padding:22px 24px;border-radius:24px;background:var(--so-hero);color:var(--so-on-hero)}
 .ng-hero-label{font-size:13px;color:var(--so-on-hero2)}
-.ng-hero-value{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:40px;line-height:1.05;color:var(--so-gold);font-variant-numeric:tabular-nums}
+.ng-hero-value{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:40px;line-height:1.05;color:var(--so-gold);font-variant-numeric:tabular-nums}
 .ng-hero-sub{font-size:13px;color:var(--so-on-hero2)}
 .ng-hero-facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:6px;font-size:14px;color:var(--so-on-hero2)}
 .ng-hero-facts b{color:var(--so-on-hero);font-weight:600}
@@ -113,7 +113,7 @@ html.ng-open{overflow:hidden}
 .ng-compare:empty{display:none}
 .ng-compare-col{display:flex;flex-direction:column;gap:3px;padding:16px 18px;border-radius:20px;background:var(--so-panel);border:1px solid var(--so-line)}
 .ng-compare-col.is-new{border-color:var(--so-gold);background:var(--so-gold-soft)}
-.ng-compare-price{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:26px;font-variant-numeric:tabular-nums}
+.ng-compare-price{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:26px;font-variant-numeric:tabular-nums}
 .ng-compare-total{margin-top:6px;font-size:13px;color:var(--so-ink2)}
 .ng-arrow{align-self:center;font-size:22px;color:var(--so-gold)}
 .ng-glass{display:flex;flex-direction:column;border-radius:24px;background:var(--so-panel);border:1px solid var(--so-line);overflow:hidden}
@@ -122,7 +122,7 @@ html.ng-open{overflow:hidden}
 .ng-glass-row span:not(:first-child){text-align:right}
 .ng-glass-head{border-top:0;background:var(--so-panel2);font-size:13px;color:var(--so-ink2)}
 .ng-glass-row .is-new{font-weight:600}
-.ng-glass-row.is-strong span:not(:first-child){font-family:Fraunces,Georgia,serif;font-size:18px;font-weight:600}
+.ng-glass-row.is-strong span:not(:first-child){font-family:Merriweather,Georgia,serif;font-size:18px;font-weight:600}
 .ng-empty-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .ng-empty-card p{margin:0}
 
