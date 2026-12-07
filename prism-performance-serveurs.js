@@ -155,6 +155,46 @@ function renderServerDetail(card, s) {
  box.append(cols);
  card.append(box);
 }
+function renderTopArticles(root) {
+ const box = el('section', 'p-card pas-top');
+ box.id = 'pas-top-articles';
+ const h = el('div', 'pas-listhead');
+ h.append(el('h3', '', 'Top articles'));
+ box.append(h);
+ const r = range(), fresh = artData && r && artKey === r.from + '|' + r.to;
+ if (!fresh || !Array.isArray(artData.articles)) {
+  box.append(el('p', 'pas-muted', artLoading ? 'Chargement des articles…' : artError || 'Détail par article disponible à partir du 04/12/2026.'));
+  root.append(box);
+  return;
+ }
+ if (!artData.articles.length) { box.append(el('p', 'pas-muted', 'Aucun article sur cette période.')); root.append(box); return; }
+ const max = Math.max(1, ...artData.articles.map(a => a.ca_ttc));
+ const list = el('ol', 'pas-toplist');
+ for (const a of artData.articles.slice(0, 10)) {
+  const li = el('li');
+  const left = el('span', 'pas-top-name', a.article);
+  left.append(el('small', '', a.famille));
+  const bar = el('span', 'p-bar pas-top-bar'), fill = el('span');
+  fill.style.width = Math.max(2, a.ca_ttc / max * 100) + '%'; bar.append(fill);
+  li.append(left, el('span', 'pas-top-q', '× ' + nf.format(a.quantite)), bar, el('strong', '', money(a.ca_ttc)));
+  list.append(li);
+ }
+ box.append(list);
+ root.append(box);
+}
+let focusAfterRender = null;
+window.addEventListener('prism-nav-view', e => {
+ const d = e.detail || {};
+ if (d.page !== 'teamperf') return;
+ if (d.period && d.period !== period) { period = d.period; openServer = null; artData = null; }
+ focusAfterRender = d.focus || null;
+ if (!dailyRows) { if (!dailyLoading) loadDaily(); } else { render(); loadArticles(); }
+});
+function applyFocus() {
+ if (!focusAfterRender || !dailyRows) return;
+ const target = document.getElementById(focusAfterRender === 'articles' ? 'pas-top-articles' : 'pas-classement');
+ if (target) { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); focusAfterRender = null; }
+}
 function renderDaily(root) {
  if (dailyLoading || !dailyRows) {
   const box = el('div', 'pas-empty');
@@ -199,9 +239,13 @@ function renderDaily(root) {
   return;
  }
 
+ // Top articles, tous serveurs (servers-articles)
+ renderTopArticles(root);
+
  // Classement
  const head = el('div', 'pas-listhead');
- head.append(el('h3', '', 'Classement'));
+ head.id = 'pas-classement';
+ head.append(el('h3', '', 'Classement des serveurs'));
  const techCount = list.filter(s => s.tech).length;
  if (techCount) head.append(pill('Comptes techniques (' + techCount + ')', showTech, () => { showTech = !showTech; render(); }));
  root.append(head);
@@ -235,6 +279,7 @@ function render(){
  title.append(el('h2','','Performance équipe'));
  root.append(title);
  renderDaily(root);
+ applyFocus();
 }
 const CSS = `
 #module-teamperf .module-kicker,#module-teamperf .module-title,#module-teamperf .module-lead,#module-teamperf .future-panel-grid,#module-teamperf .module-placeholder{display:none!important}
@@ -289,6 +334,8 @@ html[data-theme="light"] .pas-root .pas-date{color-scheme:light}
 .pas-bar-fill{height:100%;background:var(--accent);border-radius:999px}
 .pas-bar-line strong{text-align:right;color:var(--text);font-weight:600}
 .pas-toplist{list-style:none;margin:0;padding:0;counter-reset:t}
+.pas-top{margin-bottom:22px}
+.pas-top .pas-toplist li{grid-template-columns:minmax(0,1fr) auto minmax(60px,160px) 90px}
 .pas-toplist li{display:grid;grid-template-columns:minmax(0,1fr) auto 80px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
 .pas-toplist li:last-child{border-bottom:0}
 .pas-top-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}

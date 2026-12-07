@@ -45,7 +45,7 @@ export default async function (req) {
   const C = { date: c("date"), etab: c("etablissement"), z: c("z"), serveur: c("serveur"), fam: c("famille"), code: c("code_famille"), art: c("article"), id: c("id_article"), q: c("quantite"), ca: c("ca_ttc") };
   if (C.date < 0 || C.serveur < 0 || C.ca < 0) return response({ error: "Onglet Articles_Serveurs non reconnu" }, 502);
 
-  const servers = new Map(), days = new Set(), zs = new Set();
+  const servers = new Map(), days = new Set(), zs = new Set(), allArticles = new Map();
   let firstDay = "", lastDay = "";
   for (const r of records) {
     const d = day(r[C.date]);
@@ -65,6 +65,8 @@ export default async function (req) {
     const id = String(r[C.id] ?? "").trim() || String(r[C.art]);
     const a = s.articles.get(id) || { id_article: id, article: String(r[C.art] ?? "").trim(), famille: fam, ca_ttc: 0, quantite: 0 };
     a.ca_ttc += ca; a.quantite += q; s.articles.set(id, a);
+    const g = allArticles.get(id) || { id_article: id, article: a.article, famille: fam, ca_ttc: 0, quantite: 0 };
+    g.ca_ttc += ca; g.quantite += q; allArticles.set(id, g);
     servers.set(name, s);
   }
 
@@ -76,6 +78,7 @@ export default async function (req) {
 
   return response({
     from: from || firstDay, to: to || lastDay, disponible: { du: firstDay, au: lastDay },
-    jours: days.size, z: zs.size, ca_ttc: round(out.reduce((t, s) => t + s.ca_ttc, 0)), serveurs: out, cache: cacheInfo(cached),
+    jours: days.size, z: zs.size, ca_ttc: round(out.reduce((t, s) => t + s.ca_ttc, 0)), serveurs: out,
+    articles: [...allArticles.values()].map(a => ({ ...a, ca_ttc: round(a.ca_ttc), quantite: round(a.quantite, 3) })).sort((a, b) => b.ca_ttc - a.ca_ttc).slice(0, 50), cache: cacheInfo(cached),
   });
 }
