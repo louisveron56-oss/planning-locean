@@ -8,6 +8,8 @@ let dailyMode=true, dailyRows=null, dailyDate='', dailyLoading=false, dailyError
 let period='jour', showTech=false, openServer=null;
 // Détail des articles par serveur (onglet Articles_Serveurs, via servers-articles).
 let artData=null, artKey='', artLoading=false, artError='';
+// Couverts et ticket moyen : uniquement ceux du Z (onglet Jours), jamais recalculés depuis les ventes par serveur.
+let zRows=null;
 const nf=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
 const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const eur2=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2});
@@ -61,7 +63,7 @@ async function loadDaily() {
  } finally {
   dailyLoading = false;
   render();
-  if (dailyRows) loadArticles();
+  if (dailyRows) { loadArticles(); loadZ(); }
  }
 }
 // ===== Vue « Ventes » : classement des serveurs sur une période =====
@@ -87,6 +89,27 @@ function servers() {
   map.set(row.serveur, s);
  }
  return { list: [...map.values()].sort((a, b) => b.ca - a.ca), days };
+}
+async function loadZ() {
+ if (zRows) return;
+ zRows = [];
+ try {
+  const user = window.netlifyIdentity?.currentUser();
+  if (!user) return;
+  const token = await user.jwt();
+  const response = await fetch('/.netlify/functions/sales', { headers: { Authorization: 'Bearer ' + token } });
+  const body = await response.json();
+  if (response.ok) zRows = (body.rows || []).map(r => ({ date: closureDate(r.date), couverts: number(r.couverts), tm: number(r.ticket_moyen) })).filter(r => r.date);
+ } catch (_) { zRows = []; }
+ render();
+}
+function zStats() {
+ const r = range();
+ if (!r || !zRows || !zRows.length) return null;
+ const rows = zRows.filter(x => x.date >= r.from && x.date <= r.to && x.couverts > 0);
+ if (!rows.length) return null;
+ const couverts = rows.reduce((t, x) => t + x.couverts, 0);
+ return { couverts, tm: rows.reduce((t, x) => t + x.tm * x.couverts, 0) / couverts };
 }
 async function loadArticles() {
  const r = range();
@@ -219,7 +242,7 @@ function renderDaily(root) {
  const r = range();
  const shown = list.filter(s => showTech || !s.tech);
  const total = list.reduce((t, s) => t + s.ca, 0);
- const covers = list.reduce((t, s) => t + s.covers, 0);
+ const z = zStats();
  const articles = list.reduce((t, s) => t + s.articles, 0);
 
  // Carte héros
@@ -229,7 +252,7 @@ function renderDaily(root) {
  hero.append(el('strong', 'pas-hero-value', list.length ? money(total) : '—'));
  const meta = el('div', 'pas-hero-meta');
  const top = shown[0];
- [[nf.format(covers), 'couverts'], [covers ? eur2.format(total / covers) : '—', 'par couvert'], [nf.format(articles), 'articles'], [period === 'jour' ? (top ? top.name : '—') : nf.format(days.size) + ' j', period === 'jour' ? 'meilleur CA' : 'avec ventes']]
+ [[z ? nf.format(z.couverts) : '—', 'couverts (Z)'], [z ? eur2.format(z.tm) : '—', 'ticket moyen salle (Z)'], [nf.format(articles), 'articles'], [period === 'jour' ? (top ? top.name : '—') : nf.format(days.size) + ' j', period === 'jour' ? 'meilleur CA' : 'avec ventes']]
   .forEach(([v, t]) => { const m = el('span', 'pas-hero-kpi'); m.append(el('b', '', v), el('small', '', t)); meta.append(m); });
  hero.append(meta);
  root.append(hero);
@@ -262,7 +285,7 @@ function renderDaily(root) {
   const track = el('span', 'pas-share'), fill = el('span', 'pas-share-fill');
   fill.style.width = Math.max(2, s.ca / max * 100) + '%'; track.append(fill);
   main.append(track);
-  main.append(el('span', 'pas-server-meta', nf.format(s.articles) + ' articles · ' + (s.covers ? nf.format(s.covers) + ' couverts · ' + eur2.format(s.ca / s.covers) + ' / couv.' : 'pas de couvert')));
+  main.append(el('span', 'pas-server-meta', nf.format(s.articles) + ' articles · ' + (s.covers ? nf.format(s.covers) + ' couverts saisis' : 'pas de couvert')));
   const amount = el('span', 'pas-server-amount');
   amount.append(el('strong', '', money(s.ca)), el('small', '', total ? pct.format(s.ca / total * 100) + ' %' : ''));
   row.append(rank, main, amount, el('span', 'pas-chevron', openServer === s.name ? '−' : '+'));
@@ -271,7 +294,7 @@ function renderDaily(root) {
   grid.append(card);
  });
  root.append(grid);
- root.append(el('p', 'pas-muted pas-foot', 'CA attribué au compte de caisse KSD (TTC). Couverts saisis par serveur ; le CA / couvert inclut les ventes au bar. Pas encore rapporté aux heures travaillées.'));
+ root.append(el('p', 'pas-muted pas-foot', 'CA attribué au compte de caisse KSD (TTC), bar compris. Couverts et ticket moyen salle : ceux du Z de caisse (CA en salle ÷ couverts). Pas encore rapporté aux heures travaillées.'));
 }
 function render(){
  const root=document.getElementById('pas-root');if(!root)return;root.replaceChildren();
