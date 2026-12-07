@@ -240,7 +240,7 @@ const CSS = `
 #module-teamperf .module-kicker,#module-teamperf .module-title,#module-teamperf .module-lead,#module-teamperf .future-panel-grid,#module-teamperf .module-placeholder{display:none!important}
 .pas-root{max-width:1180px;color:var(--text);font-family:Inter,system-ui,sans-serif}
 .pas-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin:2px 0 18px}
-.pas-title h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:30px;letter-spacing:-.01em;margin:0;color:var(--text)}
+.pas-title h2{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:30px;letter-spacing:-.01em;margin:0;color:var(--text)}
 .pas-pills{display:flex;flex-wrap:wrap;gap:6px;padding:4px;border:1px solid var(--border);border-radius:999px;background:var(--card)}
 .pas-pill,.pas-button,.pas-import{font:inherit;font-size:13px;font-weight:500;border:0;border-radius:999px;padding:8px 15px;background:transparent;color:var(--text-2);cursor:pointer;line-height:1.2}
 .pas-pill:hover,.pas-button:hover{color:var(--text)}
@@ -258,12 +258,12 @@ html[data-theme="light"] .pas-root .pas-date{color-scheme:light}
 .pas-hero{background:var(--so-hero);color:var(--so-on-hero);border-radius:24px;padding:24px 26px;margin-bottom:22px}
 .pas-hero-label{display:block;font-size:13px;color:var(--so-on-hero2)}
 .pas-hero-label::first-letter{text-transform:uppercase}
-.pas-hero-value{display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:46px;line-height:1.1;margin:6px 0 18px;letter-spacing:-.02em}
+.pas-hero-value{display:block;font-family:Merriweather,Georgia,serif;font-weight:600;font-size:46px;line-height:1.1;margin:6px 0 18px;letter-spacing:-.02em}
 .pas-hero-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;border-top:1px solid color-mix(in srgb,var(--so-on-hero) 14%,transparent);padding-top:14px}
-.pas-hero-kpi b{display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pas-hero-kpi b{display:block;font-family:Merriweather,Georgia,serif;font-weight:600;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pas-hero-kpi small{font-size:12px;color:var(--so-on-hero2)}
 .pas-listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
-.pas-listhead h3,.pas-block h4,.pas-detail h3{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:19px;margin:0;color:var(--text)}
+.pas-listhead h3,.pas-block h4,.pas-detail h3{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:19px;margin:0;color:var(--text)}
 .pas-list{display:grid;gap:8px}
 .pas-server{background:var(--card);border:1px solid var(--border);border-radius:24px;overflow:hidden}
 .pas-server.is-tech{opacity:.7}
@@ -277,7 +277,7 @@ html[data-theme="light"] .pas-root .pas-date{color-scheme:light}
 .pas-share-fill{display:block;height:100%;border-radius:999px;background:var(--accent)}
 .pas-server-meta{font-size:12px;color:var(--text-2)}
 .pas-server-amount{text-align:right}
-.pas-server-amount strong{display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:21px;color:var(--text);white-space:nowrap}
+.pas-server-amount strong{display:block;font-family:Merriweather,Georgia,serif;font-weight:600;font-size:21px;color:var(--text);white-space:nowrap}
 .pas-server-amount small{font-size:12px;color:var(--text-2)}
 .pas-chevron{font-size:20px;color:var(--text-3);text-align:center}
 .pas-sdetail{border-top:1px solid var(--border);padding:16px 18px 18px;background:var(--so-panel2)}
@@ -307,7 +307,7 @@ html[data-theme="light"] .pas-root .pas-date{color-scheme:light}
 .pas-toggle{font-size:12px;display:flex;gap:7px;align-items:center;color:var(--text-2)}
 .pas-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .pas-stat{border:1px solid var(--border);padding:16px 18px;background:var(--card);border-radius:24px;display:flex;flex-direction:column;gap:4px}
-.pas-stat strong{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:22px;color:var(--text)}
+.pas-stat strong{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:22px;color:var(--text)}
 .pas-stat small{font-size:12px;color:var(--text-2)}
 .pas-notice{margin:0 0 14px;padding:12px 16px;background:var(--so-gold-soft);color:var(--so-gold-text);border-radius:18px;font-size:12px;line-height:1.6}
 .pas-scroll{overflow:auto;border:1px solid var(--border);border-radius:24px;background:var(--card)}

@@ -1,7 +1,7 @@
 /* Prism — Ventes par article (prism-ventes-articles.js). DA Sable & Or : couleurs via --so-* uniquement. */
 #module-articles .pva{max-width:1360px;margin:0 auto;display:flex;flex-direction:column;gap:20px;font-family:Inter,system-ui,sans-serif;color:var(--so-ink)}
 #module-articles .pva-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
-#module-articles .pva-title{margin:0;font:500 clamp(36px,4.5vw,52px)/1.05 Fraunces,Georgia,serif;letter-spacing:-.03em;color:var(--so-ink)}
+#module-articles .pva-title{margin:0;font:500 clamp(36px,4.5vw,52px)/1.05 Merriweather,Georgia,serif;letter-spacing:-.03em;color:var(--so-ink)}
 #module-articles .pva-muted{margin:0;color:var(--so-ink2);font-size:14px;line-height:1.5}
 #module-articles .pva-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
@@ -28,7 +28,7 @@
 #module-articles .pva-hero{grid-column:span 2;min-width:0;box-sizing:border-box;padding:28px;border-radius:24px;background:var(--so-hero);color:var(--so-on-hero);
   display:flex;flex-direction:column;gap:12px;justify-content:center;min-height:220px}
 #module-articles .pva-hero-label{font-size:14px;color:var(--so-on-hero2)}
-#module-articles .pva-hero-value{font:500 clamp(44px,6vw,72px)/1 Fraunces,Georgia,serif;letter-spacing:-.03em}
+#module-articles .pva-hero-value{font:500 clamp(44px,6vw,72px)/1 Merriweather,Georgia,serif;letter-spacing:-.03em}
 #module-articles .pva-hero-sub{font-size:15px;color:var(--so-on-hero2)}
 #module-articles .pva-hero-cmp{font-size:14px;color:var(--so-on-hero2)}
 #module-articles .pva-hero-cmp.is-up{color:var(--so-hero-up);font-weight:600}

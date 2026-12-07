@@ -9,17 +9,19 @@ Prism est l'outil interne de pilotage de Maison L'Océan (puis COCO, L'Escale). 
 - Ne jamais supprimer de fichier ni de fonctionnalité sans accord écrit de Louis. Les fichiers anciens vont dans `archive/` d'abord.
 
 ## Visuel : un seul endroit
-- **Jetons** (couleurs, polices) : uniquement dans `prism-refonte.css` (section « Jetons »). Changer la DA = changer ces jetons.
+- **Jetons** (couleurs, polices) : uniquement dans `prism-refonte.css` (section « Jetons »), clair et sombre. Changer la DA = changer ces jetons.
 - **Composants** : uniquement dans `prism-ui.css` (classes `.p-*` : page, pilules, cartes, carte héros, tableaux, barres, états).
 - **Dans un module (JS ou HTML)** : aucune couleur écrite en dur (`#…`, `rgb()`), aucun `style="…"`, aucun bloc `<style>` ou CSS injecté. Utiliser les classes `.p-*`. Seule exception : une largeur ou une hauteur calculée (`el.style.width = x + '%'`).
 - Besoin d'un composant qui n'existe pas : l'ajouter dans `prism-ui.css`, pas dans le module.
 - Contrôle : `node scripts/audit-styles.mjs` ne doit jamais augmenter.
 
-## Direction artistique « Sable & Or »
-- Clair par défaut (fond sable, cartes blanches, accent or), sombre brun chaud. Titres et gros chiffres en Fraunces, texte en Inter.
-- Boutons, onglets et filtres en pilules. Cartes arrondies à 24 px, sans ombre ni dégradé.
-- Une carte héros noire pour le chiffre principal de chaque page. Hausse en vert, baisse en orange/rouge, toujours avec ▲ ▼.
-- Pas de sur-titre doré ni de phrase de description en tête de page.
+## Direction artistique « Ambre maîtrisé » (clair) / « Soirée à L'Océan » (sombre)
+Référence visuelle : maquettes « Couleurs vives » › V1e (https://claude.ai/artifact/C3KqjNwa1ccJMAB9fX3h1d). Esprit back-office de caisse : lecture rapide, épuré, petits graphiques.
+- Clair : fond blanc chaud, cartes blanches, accent ambre doré profond, couleurs de graphiques ambre / sarcelle / framboise sourde (`--so-chart-1..3`). Sombre : brun nuit, accent or, carte principale dorée.
+- Titres et gros chiffres en Merriweather, texte en Inter. Pas de police fantaisie.
+- Cartes arrondies à 14 px, boutons et filtres à 8-10 px, sans ombre ni dégradé, sans fluo.
+- Une carte principale (noire en clair, dorée en sombre) pour le chiffre clé de chaque page ; chiffres clés avec pastille de couleur (`.p-chip`) et étiquette ▲ ▼ (`.p-badge.p-up` / `.p-down`).
+- Pas de sur-titre ni de phrase de description en tête de page. Signature « Prism » avec le logo en bas de chaque page.
 
 ## Données et métier
 - Ne jamais inventer de chiffre : donnée manquante = « à brancher » ou « — ».

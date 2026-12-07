@@ -167,7 +167,7 @@ body[data-site]:not([data-site="ocean"]) #teamPage > :not(.prism-site-panel),
 body[data-site]:not([data-site="ocean"]) .module-page > :not(.prism-site-panel):not(.module-shell){display:none!important}
 .prism-site-panel{color:var(--text);font-family:Inter,system-ui,sans-serif;max-width:1180px}
 .ps-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 16px}
-.ps-head h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:30px;margin:0;color:var(--text)}
+.ps-head h2{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:30px;margin:0;color:var(--text)}
 .ps-pills{display:flex;flex-wrap:wrap;gap:6px;padding:4px;border:1px solid var(--border);border-radius:999px;background:var(--card);width:max-content;max-width:100%}
 .ps-subtabs{margin-bottom:16px}
 .ps-pill{font:inherit;font-size:13px;font-weight:500;border:0;border-radius:999px;padding:8px 15px;background:transparent;color:var(--text-2);cursor:pointer}
@@ -175,7 +175,7 @@ body[data-site]:not([data-site="ocean"]) .module-page > :not(.prism-site-panel):
 .ps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
 .ps-card{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
 .ps-card span{font-size:13px;color:var(--text-2)}
-.ps-card strong{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:26px;color:var(--text)}
+.ps-card strong{font-family:Merriweather,Georgia,serif;font-weight:600;font-size:26px;color:var(--text)}
 .ps-card.ps-hero{background:var(--so-hero);border-color:transparent;grid-column:1/-1}
 .ps-card.ps-hero span{color:var(--so-on-hero2)}
 .ps-card.ps-hero strong{color:var(--so-on-hero);font-size:42px}
