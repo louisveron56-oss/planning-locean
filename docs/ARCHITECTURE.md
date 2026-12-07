@@ -1,6 +1,6 @@
 # Prism — architecture et plan de rangement
 
-État au 07/12/2026 (branche `v3-evenements-locaux`). Sauvegarde complète avant ménage : tag Git `sauvegarde-avant-menage-2026-12-07`.
+État au 07/12/2026 (branche `v3-evenements-locaux`). Sauvegarde complète avant ménage : branche `sauvegarde-avant-menage-2026-12-07` (ne pas modifier).
 
 ## 1. Ce qui est chargé, et dans quel ordre
 
