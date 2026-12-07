@@ -1205,7 +1205,7 @@ body.auth-locked.auth-widget-open #authGate{display:none!important}
   <div class="prism-establishments no-print" role="group" aria-label="Établissements">
     <button type="button" aria-pressed="true" title="Données de L'Océan">L'Océan</button>
     <button type="button" disabled title="À brancher — données non disponibles">L'Escale</button>
-    <button type="button" aria-pressed="false" title="Espace COCO" onclick="openPrismCoco()">COCO</button>
+    <button type="button" aria-pressed="false" title="Données de COCO">COCO</button>
     <button type="button" disabled title="À brancher — données non disponibles">Groupe</button>
   </div>
 </header>
@@ -5449,57 +5449,7 @@ window.addEventListener('beforeunload',function(){
 <script src="./prism-menu-engineering-sales.js?v=20261112-1"></script>
 <script src="./prism-performance-serveurs.js?v=20261128-1"></script>
 
-<style>
-#prism-coco-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#f6f5f2;color:#292b30;font:inherit;overflow:auto}
-#prism-coco-dialog::backdrop{background:#222}
-#prism-coco-dialog .cc-layout{display:grid;grid-template-columns:235px minmax(0,1fr);min-height:100%}
-#prism-coco-dialog aside{background:#fff;border-right:1px solid #ddd;padding:20px;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
-#prism-coco-dialog .cc-wrap{padding:clamp(16px,3vw,40px);min-width:0}
-#prism-coco-dialog .cc-tabs{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 24px}
-#prism-coco-dialog button{font:inherit;cursor:pointer;border:1px solid #d5d5d5;border-radius:8px;padding:10px 14px;background:white;color:#292b30}
-#prism-coco-dialog aside button{display:block;width:100%;text-align:left;border:0;margin:3px 0}
-#prism-coco-dialog aside button[aria-current="page"]{background:#eee;border-left:3px solid var(--cc-accent)}
-#prism-coco-dialog aside h4{font-size:11px;text-transform:uppercase;color:#777;margin:22px 0 8px}
-#prism-coco-dialog .cc-tabs button[data-view="summer"]{background:#2855a5;min-width:76px}
-#prism-coco-dialog .cc-tabs button[data-view="winter"]{background:#79503a;min-width:76px}
-#prism-coco-dialog .cc-tabs button[aria-pressed="true"]{outline:2px solid #333;outline-offset:3px}
-#prism-coco-dialog .cc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
-#prism-coco-dialog .cc-card{background:white;border:1px solid #e1dfdb;border-radius:12px;padding:20px;border-top:3px solid var(--cc-accent)}
-#prism-coco-dialog .cc-card strong{display:block;font-size:23px;margin-top:12px}
-#prism-coco-dialog .cc-note{color:#62666c;margin:18px 0;line-height:1.5}
-@media(max-width:700px){#prism-coco-dialog .cc-layout{grid-template-columns:1fr}#prism-coco-dialog aside{position:static;max-height:240px;border-right:0;border-bottom:1px solid #ddd}}
-</style>
-<dialog id="prism-coco-dialog" aria-labelledby="cc-title"><div class="cc-layout"><aside><h2 id="cc-title">Prism · COCO</h2><button type="button" id="cc-return">← L’Océan</button><nav id="cc-nav" aria-label="Modules COCO"></nav></aside><div class="cc-wrap"><div class="cc-tabs" role="group" aria-label="Périmètre COCO"><button type="button" data-view="global">Vue globale</button><button type="button" data-view="summer" aria-label="Activité estivale">&nbsp;</button><button type="button" data-view="winter" aria-label="Activité hivernale">&nbsp;</button></div><h2 id="cc-page"></h2><div id="cc-detail"></div></div></div></dialog>
-<script>
-(function(){
-'use strict';
-const d=document.getElementById('prism-coco-dialog');
-const products=[["PARISIEN",1.1658,5.5,0],["COMPLET",1.8975,7,0],["CÉSAR",2.2514333333,8.5,0],["BRISKET",2.496,11,0],["RACLETTE",2.1875,9.5,0],["CONFIT",2.4941,10,0],["VÉGÉTARIEN",1.6149,8,0],["BUFFALO",3.08065,10.5,0],["GRANDE FRITE",0.248,4,1],["PETITE FRITE",0.186,3,1],["FRITES&SAUCE",0.619,5.5,1],["POULET RÔTI",8.3625,23,1],["FRINGALE",1.0129333333,7,1],["CANAILLE",0.567,5.5,1],["MOUSSE CHOCOLAT",0.6364,3.5,2],["RIZ AU LAIT",0.67,3.5,2],["GAUFFRE NATURE",0.52,3.5,2],["GAUFFRE NUTELLA",0.6692,4,2],["BRIOCHE PERDUE",0.8775,3.5,2],["CHOCOLAT CHAUD",1.7253,5,3],["CHOCOBREIZH",1.77,6.5,3],["MATCHA LATTE",1.054,5,3],["VANILLA MATCHA LATTE",1.0408,5.5,3],["ICED STRABERRY MATCHA",1.0418,6.5,3],["PERRIER",0.6,2.5,3],["COCA-COLA",1,3.5,3],["COCA-COLA ZERO",null,null,3],["ICE TEA",0.92,3.5,3],["CRISTALINE",0.16,2,3]],invoices=[["25/05","23086351",523.08,576.02,56,356.4],["31/05","23086515",712.8,752,112,712.8],["31/05","23086523",2080.06,2194.46,327,2080.06],["31/05","23086521",267.3,282,42,267.3],["19/06","23086632",2333.71,2479.46,348,2213.71],["25/06","23086750",712.8,752,112,712.8],["30/06","23086934",1069.2,1128.01,168,1069.2],["09/07","23086986",1930.54,2036.72,287,1826.55],["13/07","23087129",504.94,532.71,63,400.95],["20/07","23087264",1667.91,1759.65,239,1515.45],["31/07","23087410",2406.31,2538.66,345.5,2198.33],["06/08","23087505",846.45,893,133,846.45],["10/08","23087603",3222.49,3399.73,490,3118.5],["17/08","23087619",2491.01,2628.02,350,2227.5],["18/08","23087627",1544.49,1629.44,210,1336.5],["20/09","23088045",2116.59,2232.99,301,1915.65]];
-const cats=['Sandwichs','Boîtes & sides','Desserts','Boissons'];
-const colors={global:'#888888',summer:'#2855a5',winter:'#79503a'};
-const eur=v=>v==null?'—':v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}),fmt=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:2});
-const groups={'Pilotage':['Accueil','Analyse globale','Seuil de rentabilité'],'Achats':['Historique achats','Factures','Audit factures','Fournisseurs','Matières premières','Négociations'],'Exploitation':['Catalogue articles','Fiches techniques','Ventes articles','Analyse des marges','Simulations tarifaires','Masse salariale']};
-let view='global',page='Accueil';
-const nav=d.querySelector('#cc-nav'),detail=d.querySelector('#cc-detail');
-function node(tag,text,parent){const e=document.createElement(tag);e.textContent=text;if(parent)parent.append(e);return e;}
-function note(text){node('p',text,detail).className='cc-note';}
-function cards(items){const g=node('div','',detail);g.className='cc-grid';items.forEach(([a,b])=>{const c=node('div','',g);c.className='cc-card';node('span',a,c);node('strong',b,c);});}
-function table(heads,rows,host=detail){const w=node('div','',host);w.style.cssText='overflow:auto;background:white;border-radius:12px;padding:12px;margin:12px 0';const t=node('table','',w);t.style.cssText='width:100%;border-collapse:collapse;font-size:13px';const h=t.createTHead().insertRow();heads.forEach(x=>{const c=node('th',x,h);c.style.cssText='text-align:left;padding:10px;border-bottom:1px solid #ddd';});const b=t.createTBody();rows.forEach(row=>{const tr=b.insertRow();row.forEach(x=>{const c=tr.insertCell();c.textContent=x;c.style.cssText='padding:10px;border-bottom:1px solid #eee';});});}
-const sum=(rows,i)=>rows.reduce((a,x)=>a+x[i],0);
-function render(){d.style.setProperty('--cc-accent',colors[view]);d.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.textContent===page?'page':'false'));d.querySelector('#cc-page').textContent=page;detail.replaceChildren();const inv=view==='winter'?[]:invoices;const pro=view==='summer'?[]:products;
-if(page==='Accueil'||page==='Analyse globale'){cards([['CA HT','—'],['Achats JAMPI HT',inv.length?eur(sum(inv,2)):'—'],['Litres achetés',inv.length?fmt(sum(inv,4))+' L':'—'],['Marge brute réelle','—'],['Ratio matière réel','—'],['Masse salariale','—']]);note('Achats JAMPI : mai–septembre 2026. Ventes KSD, stocks et charges non intégrés.');}
-else if(page==='Factures'||page==='Historique achats'){note('JAMPI · factures BENALO L’ESCALE · affectation COCO à confirmer. Montants facturés, non paiements vérifiés.');if(inv.length)table(['Date 2026','Facture','HT','TTC','Litres','Glaces HT'],inv.map(x=>[x[0],x[1],eur(x[2]),eur(x[3]),fmt(x[4]),eur(x[5])]));else note('Aucune facture affectée à ce périmètre.');if(page==='Historique achats')note('Historique par référence et lignes de facture à intégrer.');}
-else if(page==='Fournisseurs'){if(inv.length)cards([['JAMPI',eur(sum(inv,2))],['Factures',String(inv.length)],['Glaces HT / L',eur(sum(inv,5)/sum(inv,4))]]);else note('Aucun fournisseur affecté à ce périmètre.');}
-else if(page==='Catalogue articles'||page==='Analyse des marges'){note('Coûts de référence du classeur, TVA de calcul 10 %, affectation saisonnière provisoire. Marges théoriques hors charges.');const input=node('input','',detail);input.placeholder='Rechercher un article';input.style.cssText='padding:12px;width:100%';const out=node('div','',detail);function draw(){out.replaceChildren();table(['Article','Famille','Coût HT','PV TTC','Marge HT','Taux matière'],pro.filter(x=>x[0].toLowerCase().includes(input.value.toLowerCase())).map(x=>[x[0],cats[x[3]],eur(x[1]),eur(x[2]),eur(x[1]==null||x[2]==null?null:x[2]/1.1-x[1]),x[1]==null||x[2]==null?'—':fmt(100*x[1]/(x[2]/1.1))+' %']),out);}input.oninput=draw;draw();}
-else {const pending={'Fiches techniques':'Compositions, dosages et liens ingrédients à importer.','Matières premières':'Référentiel ingrédients et unités à importer.','Ventes articles':'Import KSD à connecter.','Audit factures':'Lignes de factures et historique des prix nécessaires.','Négociations':'Prix nets et volumes par référence à connecter.','Simulations tarifaires':'Recettes et ventes nécessaires aux simulations complètes.','Masse salariale':'Données de paie COCO à connecter.','Seuil de rentabilité':'Charges fixes, variables et ventes à renseigner.'};note(pending[page]||'Données à connecter.');}}
-Object.entries(groups).forEach(([g,items])=>{node('h4',g,nav);items.forEach(p=>{const b=node('button',p,nav);b.type='button';b.onclick=()=>{page=p;render();};});});
-window.openPrismCoco=function(){if(document.body.classList.contains('auth-locked')||!window.netlifyIdentity?.currentUser())return;if(!d.open){render();d.showModal();}};
-function unlockCoco(){document.querySelectorAll('.prism-establishments button,.prism-site-option').forEach(b=>{if(!/^COCO(?:\\s*à brancher)?$/i.test(b.textContent.trim()))return;if(b.disabled)b.disabled=false;const em=b.querySelector('em');if(em)em.remove();b.title='Espace COCO';if(!b.dataset.cocoReady){b.dataset.cocoReady='1';b.addEventListener('click',()=>window.openPrismCoco());}});}
-unlockCoco();new MutationObserver(unlockCoco).observe(document.body,{childList:true,subtree:true});
-d.querySelector('#cc-return').onclick=()=>d.close();d.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render();});
-new MutationObserver(()=>{if(d.open&&document.body.classList.contains('auth-locked'))d.close();}).observe(document.body,{attributes:true,attributeFilter:['class']});
-})();
-</script>
+<script src="./prism-etablissements.js?v=20261207-1"></script>
 
 </body>
 </html>
