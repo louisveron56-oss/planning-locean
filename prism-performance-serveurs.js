@@ -6,6 +6,8 @@ if(window.__prismAnnualServers)return;window.__prismAnnualServers=true;
 const KEY='prism-kds-annual-servers-v1';
 let data=null,year='2026',family='Toutes',search='',metric='ca',includeTechnical=false,selected=null,loaded=false;
 let dailyMode=true, dailyRows=null, dailyDate='', dailyLoading=false, dailyError='';
+// Détail des articles par serveur (onglet Articles_Serveurs, via servers-articles).
+let artPeriod='jour', artData=null, artKey='', artLoading=false, artError='', artSelected=null;
 const nf=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
 const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const pct=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
@@ -103,6 +105,95 @@ async function loadDaily() {
   render();
  }
 }
+function shiftDay(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function artRange() {
+ if (!dailyDate) return null;
+ if (artPeriod === '7j') return { from: shiftDay(dailyDate, -6), to: dailyDate };
+ if (artPeriod === 'mois') return { from: dailyDate.slice(0, 8) + '01', to: dailyDate };
+ if (artPeriod === 'tout') return { from: '', to: '' };
+ return { from: dailyDate, to: dailyDate };
+}
+async function loadArticles() {
+ const range = artRange();
+ if (!range) return;
+ const key = range.from + '|' + range.to;
+ if (artLoading || (artData && artKey === key)) return;
+ artLoading = true; artError = ''; artKey = key; render();
+ try {
+  const user = window.netlifyIdentity?.currentUser();
+  if (!user) throw Error('Connexion nécessaire.');
+  const token = await user.jwt();
+  const response = await fetch('/.netlify/functions/servers-articles?from=' + range.from + '&to=' + range.to, {
+   headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(28000)
+  });
+  const body = await response.json();
+  if (!response.ok) throw Error(body.error || 'Détail des articles indisponible.');
+  artData = body;
+ } catch (error) {
+  artData = null;
+  artError = error.message || 'Détail des articles indisponible.';
+ } finally {
+  artLoading = false;
+  render();
+ }
+}
+function renderArticles(root) {
+ const box = el('div', 'pas-detail');
+ box.append(el('h3', '', 'Ce que chaque serveur a vendu'));
+ const controls = el('div', 'pas-controls');
+ for (const [value, text] of [['jour', 'Ce jour'], ['7j', '7 jours'], ['mois', 'Mois en cours'], ['tout', 'Tout']]) {
+  const b = el('button', 'pas-button', text);
+  b.setAttribute('aria-pressed', String(value === artPeriod));
+  b.disabled = value === artPeriod;
+  b.onclick = () => { artPeriod = value; artSelected = null; loadArticles(); };
+  controls.append(b);
+ }
+ box.append(controls);
+ const range = artRange();
+ const fresh = artData && range && artKey === range.from + '|' + range.to;
+ if (artLoading || !fresh) {
+  box.append(el('p', 'pas-muted', artError || (artLoading ? 'Chargement du détail des articles…' : '')));
+  if (!artLoading) { const b = el('button', 'pas-button', artError ? 'Réessayer' : 'Afficher le détail'); b.onclick = () => { artData = null; loadArticles(); }; box.append(b); }
+  root.append(box);
+  return;
+ }
+ if (!artData.serveurs.length) {
+  box.append(el('p', 'pas-notice', 'Aucun détail par article sur cette période. Le détail existe depuis le Z du 04/12/2026' + (artData.disponible?.du ? ' (données du ' + artData.disponible.du.split('-').reverse().join('/') + ' au ' + artData.disponible.au.split('-').reverse().join('/') + ')' : '') + '.'));
+  root.append(box);
+  return;
+ }
+ box.append(el('p', 'pas-muted', artData.jours + ' jour(s) · ' + money(artData.ca_ttc) + ' TTC · du ' + artData.from.split('-').reverse().join('/') + ' au ' + artData.to.split('-').reverse().join('/')));
+ const wrap = el('div', 'pas-scroll'), table = el('table', 'pas-table'), head = table.createTHead().insertRow();
+ for (const h of ['Serveur KSD', 'CA TTC', 'Part', 'Articles', '1re famille', '']) head.append(el('th', '', h));
+ const body = table.createTBody();
+ for (const s of artData.serveurs) {
+  const line = body.insertRow();
+  const top = s.familles[0];
+  for (const v of [s.serveur, money(s.ca_ttc), artData.ca_ttc ? pct.format(s.ca_ttc / artData.ca_ttc * 100) + ' %' : '—', nf.format(s.quantite), top ? top.famille : '—']) line.append(el('td', '', v));
+  const cell = el('td'), b = el('button', 'pas-button', artSelected === s.serveur ? 'Masquer' : 'Détail');
+  b.onclick = () => { artSelected = artSelected === s.serveur ? null : s.serveur; render(); };
+  cell.append(b); line.append(cell);
+ }
+ wrap.append(table); box.append(wrap);
+ const s = artData.serveurs.find(x => x.serveur === artSelected);
+ if (s) {
+  box.append(el('h3', '', s.serveur + ' · familles'));
+  const max = Math.max(1, ...s.familles.map(f => f.ca_ttc));
+  for (const f of s.familles.filter(f => f.ca_ttc > 0)) {
+   const line = el('div', 'pas-bar-line'), track = el('div', 'pas-bar-track'), fill = el('div', 'pas-bar-fill');
+   fill.style.width = (f.ca_ttc / max * 100) + '%'; track.append(fill);
+   line.append(el('span', '', f.famille), track, el('strong', '', money(f.ca_ttc)));
+   box.append(line);
+  }
+  box.append(el('h3', '', s.serveur + ' · articles les plus vendus'));
+  const w2 = el('div', 'pas-scroll'), t2 = el('table', 'pas-table'), h2 = t2.createTHead().insertRow();
+  for (const h of ['Article', 'Famille', 'Quantité', 'CA TTC']) h2.append(el('th', '', h));
+  const b2 = t2.createTBody();
+  for (const a of s.articles.slice(0, 15)) { const l = b2.insertRow(); for (const v of [a.article, a.famille, nf.format(a.quantite), money(a.ca_ttc)]) l.append(el('td', '', v)); }
+  w2.append(t2); box.append(w2);
+ }
+ root.append(box);
+}
 function renderDaily(root) {
  if (dailyLoading || !dailyRows) {
   root.append(el('p', 'pas-notice', dailyError || (dailyLoading ? 'Chargement des ventes par serveur…' : 'Charge le détail des ventes KSD.')));
@@ -118,7 +209,7 @@ function renderDaily(root) {
  const input = el('input');
  input.type = 'date';
  input.value = dailyDate;
- input.onchange = () => { dailyDate = input.value; render(); };
+ input.onchange = () => { dailyDate = input.value; artSelected = null; render(); loadArticles(); };
  label.append(input);
  controls.append(label);
  root.append(controls);
@@ -146,6 +237,8 @@ function renderDaily(root) {
  }
  wrap.append(table);
  root.append(wrap);
+ renderArticles(root);
+ if (!artLoading && !artError && !(artData && artKey === (artRange().from + '|' + artRange().to))) setTimeout(loadArticles, 0);
 }
 function render(){
  const root=document.getElementById('pas-root');if(!root)return;root.replaceChildren();
