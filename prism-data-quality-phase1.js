@@ -16,8 +16,8 @@ const items=[
  {title:"Ratio matière sur achats",page:"costs",deps:["sales","purchase"]},
  {title:"Ratio matière consommée",page:"costs",deps:["sales","purchase","consumption"]},
  {title:"Marge brute matière",page:"foodcost",deps:["sales","purchase","consumption"]},
- {title:"Ratio personnel",page:"teamperf",deps:["sales","payroll"]},
- {title:"Prime cost",page:"teamperf",deps:["sales","purchase","consumption","payroll"]},
+ {title:"Ratio personnel",page:"payroll",deps:["sales","payroll"]},
+ {title:"Prime cost",page:"payroll",deps:["sales","purchase","consumption","payroll"]},
  {title:"Seuil de rentabilité",page:"reports",deps:["sales","payroll","charges"]},
  {title:"Fiabilité des prix fournisseurs",page:"suppliers",deps:["products"]}
 ];
@@ -68,7 +68,7 @@ function render(){
   'module-sales':['CA et ventilation des ventes','Ticket moyen et CA par couvert'],
   'module-costs':['Ratio matière sur achats','Ratio matière consommée'],
   'module-foodcost':['Marge brute matière'],
-  'module-teamperf':['Ratio personnel','Prime cost'],
+  'module-payroll':['Ratio personnel','Prime cost'],
   'module-reports':['Seuil de rentabilité'],
   'module-suppliers':['Fiabilité des prix fournisseurs']
  };

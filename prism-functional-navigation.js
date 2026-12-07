@@ -3,7 +3,7 @@
 var groups=[
  ['ANALYSE & PERFORMANCE','◫',[['sales','Ventes'],['teamperf','Performance équipe'],['costs','Coûts matière'],['foodcost','Analyse food cost'],['reports','Rapports']]],
  ['ACHATS & STOCKS','▤',[['suppliers','Produits'],['supplier-directory','Fournisseurs'],['delivery-notes','Bons de livraison'],['purchase-invoices','Factures'],['inventory','Inventaires'],['stocks','Stocks']]],
- ['ÉQUIPE & RH','◉',[['planning','Planning'],['pointage','Pointage'],['team','Collaborateurs']]],
+ ['ÉQUIPE & RH','◉',[['planning','Planning'],['pointage','Pointage'],['team','Collaborateurs'],['payroll','Masse salariale']]],
  ['CARTE & RECETTES','⌘',[['menu','Recettes & fiches techniques'],['menuengineering','Menu Engineering']]],
  ['ADMINISTRATION','⚙',[['posimport','Import caisse'],['settings','Paramètres'],['improvements','Améliorations'],['alltools','Tous les outils · Archive']]]
 ];

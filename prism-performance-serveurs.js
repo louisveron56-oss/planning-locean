@@ -6,10 +6,12 @@ if(window.__prismAnnualServers)return;window.__prismAnnualServers=true;
 const KEY='prism-kds-annual-servers-v1';
 let data=null,year='2026',family='Toutes',search='',metric='ca',includeTechnical=false,selected=null,loaded=false;
 let dailyMode=true, dailyRows=null, dailyDate='', dailyLoading=false, dailyError='';
+let period='jour', showTech=false, openServer=null;
 // Détail des articles par serveur (onglet Articles_Serveurs, via servers-articles).
-let artPeriod='jour', artData=null, artKey='', artLoading=false, artError='', artSelected=null;
+let artData=null, artKey='', artLoading=false, artError='';
 const nf=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
 const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const eur2=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2});
 const pct=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
 const money=n=>eur.format(n||0);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -103,32 +105,49 @@ async function loadDaily() {
  } finally {
   dailyLoading = false;
   render();
+  if (dailyRows) loadArticles();
  }
 }
+// ===== Vue « Ventes » : classement des serveurs sur une période =====
+const PERIODS = [['jour', 'Jour'], ['7j', '7 jours'], ['mois', 'Mois'], ['tout', 'Tout']];
+const frDate = iso => iso ? iso.split('-').reverse().join('/') : '—';
+const longDate = iso => iso ? new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z')) : '';
 function shiftDay(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-function artRange() {
+function range() {
  if (!dailyDate) return null;
- if (artPeriod === '7j') return { from: shiftDay(dailyDate, -6), to: dailyDate };
- if (artPeriod === 'mois') return { from: dailyDate.slice(0, 8) + '01', to: dailyDate };
- if (artPeriod === 'tout') return { from: '', to: '' };
+ if (period === '7j') return { from: shiftDay(dailyDate, -6), to: dailyDate };
+ if (period === 'mois') return { from: dailyDate.slice(0, 8) + '01', to: dailyDate };
+ if (period === 'tout') return { from: (dailyRows || []).map(r => r.date).sort()[0] || dailyDate, to: dailyDate };
  return { from: dailyDate, to: dailyDate };
 }
+function servers() {
+ const r = range(), map = new Map();
+ const days = new Set();
+ for (const row of dailyRows || []) {
+  if (!r || row.date < r.from || row.date > r.to) continue;
+  days.add(row.date);
+  const s = map.get(row.serveur) || { name: row.serveur, ca: 0, articles: 0, covers: 0, days: new Set(), tech: tech(row.serveur) };
+  s.ca += number(row.ca_ttc); s.articles += number(row.nb_articles); s.covers += Math.max(0, number(row.couverts)); s.days.add(row.date);
+  map.set(row.serveur, s);
+ }
+ return { list: [...map.values()].sort((a, b) => b.ca - a.ca), days };
+}
 async function loadArticles() {
- const range = artRange();
- if (!range) return;
- const key = range.from + '|' + range.to;
+ const r = range();
+ if (!r) return;
+ const key = r.from + '|' + r.to;
  if (artLoading || (artData && artKey === key)) return;
  artLoading = true; artError = ''; artKey = key; render();
  try {
   const user = window.netlifyIdentity?.currentUser();
   if (!user) throw Error('Connexion nécessaire.');
   const token = await user.jwt();
-  const response = await fetch('/.netlify/functions/servers-articles?from=' + range.from + '&to=' + range.to, {
+  const response = await fetch('/.netlify/functions/servers-articles?from=' + r.from + '&to=' + r.to, {
    headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(28000)
   });
   const body = await response.json();
   if (!response.ok) throw Error(body.error || 'Détail des articles indisponible.');
-  artData = body;
+  if (artKey === key) artData = body;
  } catch (error) {
   artData = null;
   artError = error.message || 'Détail des articles indisponible.';
@@ -137,128 +156,136 @@ async function loadArticles() {
   render();
  }
 }
-function renderArticles(root) {
- const box = el('div', 'pas-detail');
- box.append(el('h3', '', 'Ce que chaque serveur a vendu'));
- const controls = el('div', 'pas-controls');
- for (const [value, text] of [['jour', 'Ce jour'], ['7j', '7 jours'], ['mois', 'Mois en cours'], ['tout', 'Tout']]) {
-  const b = el('button', 'pas-button', text);
-  b.setAttribute('aria-pressed', String(value === artPeriod));
-  b.disabled = value === artPeriod;
-  b.onclick = () => { artPeriod = value; artSelected = null; loadArticles(); };
-  controls.append(b);
- }
- box.append(controls);
- const range = artRange();
- const fresh = artData && range && artKey === range.from + '|' + range.to;
- if (artLoading || !fresh) {
-  box.append(el('p', 'pas-muted', artError || (artLoading ? 'Chargement du détail des articles…' : '')));
-  if (!artLoading) { const b = el('button', 'pas-button', artError ? 'Réessayer' : 'Afficher le détail'); b.onclick = () => { artData = null; loadArticles(); }; box.append(b); }
-  root.append(box);
+function setPeriod(value) { period = value; openServer = null; artData = null; render(); loadArticles(); }
+function setDate(value) { if (!value) return; dailyDate = value; openServer = null; artData = null; render(); loadArticles(); }
+function pill(text, active, onclick, extra) {
+ const b = el('button', 'pas-pill' + (active ? ' is-on' : '') + (extra ? ' ' + extra : ''), text);
+ b.type = 'button'; b.setAttribute('aria-pressed', String(!!active)); b.onclick = onclick;
+ return b;
+}
+function renderServerDetail(card, s) {
+ const box = el('div', 'pas-sdetail');
+ const r = range(), fresh = artData && r && artKey === r.from + '|' + r.to;
+ const d = fresh ? artData.serveurs.find(x => x.serveur === s.name) : null;
+ if (!d) {
+  box.append(el('p', 'pas-muted', artLoading ? 'Chargement des articles…' : artError ? artError : 'Pas de détail par article sur cette période (disponible à partir du 04/12/2026).'));
+  if (artError) box.append(pill('Réessayer', false, () => { artData = null; loadArticles(); }));
+  card.append(box);
   return;
  }
- if (!artData.serveurs.length) {
-  box.append(el('p', 'pas-notice', 'Aucun détail par article sur cette période. Le détail existe depuis le Z du 04/12/2026' + (artData.disponible?.du ? ' (données du ' + artData.disponible.du.split('-').reverse().join('/') + ' au ' + artData.disponible.au.split('-').reverse().join('/') + ')' : '') + '.'));
-  root.append(box);
-  return;
+ const cols = el('div', 'pas-sdetail-cols');
+ const fam = el('div', 'pas-block');
+ fam.append(el('h4', '', 'Familles'));
+ const famList = d.familles.filter(f => f.ca_ttc > 0).slice(0, 8);
+ const max = Math.max(1, ...famList.map(f => f.ca_ttc));
+ for (const f of famList) {
+  const line = el('div', 'pas-bar-line'), track = el('div', 'pas-bar-track'), fill = el('div', 'pas-bar-fill');
+  fill.style.width = (f.ca_ttc / max * 100) + '%'; track.append(fill);
+  line.append(el('span', 'pas-bar-name', f.famille), track, el('strong', '', money(f.ca_ttc)));
+  fam.append(line);
  }
- box.append(el('p', 'pas-muted', artData.jours + ' jour(s) · ' + money(artData.ca_ttc) + ' TTC · du ' + artData.from.split('-').reverse().join('/') + ' au ' + artData.to.split('-').reverse().join('/')));
- const wrap = el('div', 'pas-scroll'), table = el('table', 'pas-table'), head = table.createTHead().insertRow();
- for (const h of ['Serveur KSD', 'CA TTC', 'Part', 'Articles', '1re famille', '']) head.append(el('th', '', h));
- const body = table.createTBody();
- for (const s of artData.serveurs) {
-  const line = body.insertRow();
-  const top = s.familles[0];
-  for (const v of [s.serveur, money(s.ca_ttc), artData.ca_ttc ? pct.format(s.ca_ttc / artData.ca_ttc * 100) + ' %' : '—', nf.format(s.quantite), top ? top.famille : '—']) line.append(el('td', '', v));
-  const cell = el('td'), b = el('button', 'pas-button', artSelected === s.serveur ? 'Masquer' : 'Détail');
-  b.onclick = () => { artSelected = artSelected === s.serveur ? null : s.serveur; render(); };
-  cell.append(b); line.append(cell);
+ const art = el('div', 'pas-block');
+ art.append(el('h4', '', 'Articles les plus vendus'));
+ const list = el('ol', 'pas-toplist');
+ for (const a of d.articles.slice(0, 10)) {
+  const li = el('li');
+  const left = el('span', 'pas-top-name', a.article);
+  left.append(el('small', '', a.famille));
+  li.append(left, el('span', 'pas-top-q', '× ' + nf.format(a.quantite)), el('strong', '', money(a.ca_ttc)));
+  list.append(li);
  }
- wrap.append(table); box.append(wrap);
- const s = artData.serveurs.find(x => x.serveur === artSelected);
- if (s) {
-  box.append(el('h3', '', s.serveur + ' · familles'));
-  const max = Math.max(1, ...s.familles.map(f => f.ca_ttc));
-  for (const f of s.familles.filter(f => f.ca_ttc > 0)) {
-   const line = el('div', 'pas-bar-line'), track = el('div', 'pas-bar-track'), fill = el('div', 'pas-bar-fill');
-   fill.style.width = (f.ca_ttc / max * 100) + '%'; track.append(fill);
-   line.append(el('span', '', f.famille), track, el('strong', '', money(f.ca_ttc)));
-   box.append(line);
-  }
-  box.append(el('h3', '', s.serveur + ' · articles les plus vendus'));
-  const w2 = el('div', 'pas-scroll'), t2 = el('table', 'pas-table'), h2 = t2.createTHead().insertRow();
-  for (const h of ['Article', 'Famille', 'Quantité', 'CA TTC']) h2.append(el('th', '', h));
-  const b2 = t2.createTBody();
-  for (const a of s.articles.slice(0, 15)) { const l = b2.insertRow(); for (const v of [a.article, a.famille, nf.format(a.quantite), money(a.ca_ttc)]) l.append(el('td', '', v)); }
-  w2.append(t2); box.append(w2);
- }
- root.append(box);
+ art.append(list);
+ cols.append(fam, art);
+ box.append(cols);
+ card.append(box);
 }
 function renderDaily(root) {
  if (dailyLoading || !dailyRows) {
-  root.append(el('p', 'pas-notice', dailyError || (dailyLoading ? 'Chargement des ventes par serveur…' : 'Charge le détail des ventes KSD.')));
-  if (!dailyLoading) {
-   const load = el('button', 'pas-button', dailyError ? 'Réessayer' : 'Charger les ventes du jour');
-   load.onclick = loadDaily;
-   root.append(load);
-  }
+  const box = el('div', 'pas-empty');
+  box.append(el('p', '', dailyError || (dailyLoading ? 'Chargement des ventes par serveur…' : 'Ventes par serveur non chargées.')));
+  if (!dailyLoading) box.append(pill(dailyError ? 'Réessayer' : 'Charger', false, loadDaily));
+  root.append(box);
   return;
  }
- const controls = el('div', 'pas-controls');
- const label = el('label', '', 'Date de clôture KSD ');
- const input = el('input');
- input.type = 'date';
- input.value = dailyDate;
- input.onchange = () => { dailyDate = input.value; artSelected = null; render(); loadArticles(); };
- label.append(input);
- controls.append(label);
- root.append(controls);
- const rows = dailyRows.filter(row => row.date === dailyDate).sort((a, b) => number(b.ca_ttc) - number(a.ca_ttc));
- if (!rows.length) {
-  root.append(el('p', 'pas-notice', 'Aucune vente par serveur disponible pour cette date.'));
+ // Barre : période + jour
+ const bar = el('div', 'pas-toolbar');
+ const periods = el('div', 'pas-pills');
+ PERIODS.forEach(([v, t]) => periods.append(pill(t, period === v, () => setPeriod(v))));
+ const nav = el('div', 'pas-datenav');
+ const prev = pill('‹', false, () => setDate(shiftDay(dailyDate, -1)), 'pas-icon'); prev.setAttribute('aria-label', 'Jour précédent');
+ const next = pill('›', false, () => setDate(shiftDay(dailyDate, 1)), 'pas-icon'); next.setAttribute('aria-label', 'Jour suivant');
+ const input = el('input', 'pas-date'); input.type = 'date'; input.value = dailyDate; input.onchange = () => setDate(input.value);
+ nav.append(prev, input, next);
+ bar.append(periods, nav);
+ root.append(bar);
+
+ const { list, days } = servers();
+ const r = range();
+ const shown = list.filter(s => showTech || !s.tech);
+ const total = list.reduce((t, s) => t + s.ca, 0);
+ const covers = list.reduce((t, s) => t + s.covers, 0);
+ const articles = list.reduce((t, s) => t + s.articles, 0);
+
+ // Carte héros
+ const hero = el('div', 'pas-hero');
+ const label = period === 'jour' ? longDate(dailyDate) : 'Du ' + frDate(r.from) + ' au ' + frDate(r.to);
+ hero.append(el('span', 'pas-hero-label', 'CA TTC des serveurs · ' + label));
+ hero.append(el('strong', 'pas-hero-value', list.length ? money(total) : '—'));
+ const meta = el('div', 'pas-hero-meta');
+ const top = shown[0];
+ [[nf.format(covers), 'couverts'], [covers ? eur2.format(total / covers) : '—', 'par couvert'], [nf.format(articles), 'articles'], [period === 'jour' ? (top ? top.name : '—') : nf.format(days.size) + ' j', period === 'jour' ? 'meilleur CA' : 'avec ventes']]
+  .forEach(([v, t]) => { const m = el('span', 'pas-hero-kpi'); m.append(el('b', '', v), el('small', '', t)); meta.append(m); });
+ hero.append(meta);
+ root.append(hero);
+
+ if (!list.length) {
+  root.append(el('div', 'pas-empty', 'Aucune vente par serveur sur cette période. Les données arrivent avec le Z du lendemain matin.'));
   return;
  }
- const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
- const format = (value, formatter) => value == null || value === '' ? '—' : formatter.format(number(value));
- const wrap = el('div', 'pas-scroll');
- const table = el('table', 'pas-table');
- const heading = table.createTHead().insertRow();
- for (const label of ['Serveur KSD', 'Z', 'Articles', 'CA vendeur TTC', 'Couverts']) {
-  const cell = el('th', '', label);
-  cell.scope = 'col';
-  heading.append(cell);
- }
- const body = table.createTBody();
- for (const row of rows) {
-  const line = body.insertRow();
-  for (const value of [row.serveur, row.z, format(row.nb_articles, nf), format(row.ca_ttc, euros), format(row.couverts, nf)]) {
-   line.append(el('td', '', value));
-  }
- }
- wrap.append(table);
- root.append(wrap);
- renderArticles(root);
- if (!artLoading && !artError && !(artData && artKey === (artRange().from + '|' + artRange().to))) setTimeout(loadArticles, 0);
+
+ // Classement
+ const head = el('div', 'pas-listhead');
+ head.append(el('h3', '', 'Classement'));
+ const techCount = list.filter(s => s.tech).length;
+ if (techCount) head.append(pill('Comptes techniques (' + techCount + ')', showTech, () => { showTech = !showTech; render(); }));
+ root.append(head);
+ const max = Math.max(1, ...shown.map(s => s.ca));
+ const grid = el('div', 'pas-list');
+ shown.forEach((s, i) => {
+  const card = el('div', 'pas-server' + (openServer === s.name ? ' is-open' : '') + (s.tech ? ' is-tech' : ''));
+  const row = el('button', 'pas-server-row'); row.type = 'button';
+  row.setAttribute('aria-expanded', String(openServer === s.name));
+  row.onclick = () => { openServer = openServer === s.name ? null : s.name; render(); };
+  const rank = el('span', 'pas-rank', String(i + 1));
+  const main = el('span', 'pas-server-main');
+  main.append(el('span', 'pas-server-name', s.name));
+  const track = el('span', 'pas-share'), fill = el('span', 'pas-share-fill');
+  fill.style.width = Math.max(2, s.ca / max * 100) + '%'; track.append(fill);
+  main.append(track);
+  main.append(el('span', 'pas-server-meta', nf.format(s.articles) + ' articles · ' + (s.covers ? nf.format(s.covers) + ' couverts · ' + eur2.format(s.ca / s.covers) + ' / couv.' : 'pas de couvert')));
+  const amount = el('span', 'pas-server-amount');
+  amount.append(el('strong', '', money(s.ca)), el('small', '', total ? pct.format(s.ca / total * 100) + ' %' : ''));
+  row.append(rank, main, amount, el('span', 'pas-chevron', openServer === s.name ? '−' : '+'));
+  card.append(row);
+  if (openServer === s.name) renderServerDetail(card, s);
+  grid.append(card);
+ });
+ root.append(grid);
+ root.append(el('p', 'pas-muted pas-foot', 'CA attribué au compte de caisse KSD (TTC). Couverts saisis par serveur ; le CA / couvert inclut les ventes au bar. Pas encore rapporté aux heures travaillées.'));
 }
 function render(){
  const root=document.getElementById('pas-root');if(!root)return;root.replaceChildren();
  const title=el('div','pas-title');
- title.append(el('h2','','Performance commerciale · Serveurs'));
+ title.append(el('h2','','Performance équipe'));
+ const tabs=el('div','pas-pills');
+ tabs.append(pill('Ventes par serveur', dailyMode, () => { dailyMode = true; if (!dailyRows) loadDaily(); else render(); }));
+ tabs.append(pill('Historique annuel', !dailyMode, () => { dailyMode = false; render(); }));
+ title.append(tabs);
  root.append(title);
- const tabs = el('div', 'pas-controls');
- for (const [isDaily, text] of [[true, 'Ventes par serveur · Jour'], [false, 'Analyses annuelles']]) {
-  const button = el('button', 'pas-button', text);
-  button.setAttribute('aria-pressed', String(isDaily === dailyMode));
-  button.disabled = isDaily === dailyMode;
-  button.onclick = () => {
-   dailyMode = isDaily;
-   if (isDaily && !dailyRows) loadDaily(); else render();
-  };
-  tabs.append(button);
- }
- root.append(tabs);
  if (dailyMode) { renderDaily(root); return; }
- title.append(el('p','','Exports KSD annuels — lecture commerciale et simulations personnelles, sans calcul de prime ou de productivité horaire.'));
+ renderAnnual(root);
+}
+function renderAnnual(root){
  const help=el('div','pas-help'),file=el('input');file.type='file';file.accept='.csv,.json,text/csv,application/json';file.multiple=true;file.id='pas-upload';
  let label=el('label','pas-import','Importer les exports KSD (.csv) ou le fichier consolidé (.json)');label.htmlFor=file.id;
  file.onchange=async()=>{try{
@@ -311,12 +338,107 @@ function render(){
   download(lines.map(a=>a.map(v=>String(v).includes(';')?'"'+String(v).replace(/"/g,'""')+'"':v).join(';')).join('\n'),'prism-serveurs-'+year+'.csv','text/csv;charset=utf-8');
  };root.append(csv);
 }
+const CSS = `
+#module-teamperf .module-kicker,#module-teamperf .module-title,#module-teamperf .module-lead,#module-teamperf .future-panel-grid,#module-teamperf .module-placeholder{display:none!important}
+.pas-root{max-width:1180px;color:var(--text);font-family:Inter,system-ui,sans-serif}
+.pas-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin:2px 0 18px}
+.pas-title h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:30px;letter-spacing:-.01em;margin:0;color:var(--text)}
+.pas-pills{display:flex;flex-wrap:wrap;gap:6px;padding:4px;border:1px solid var(--border);border-radius:999px;background:var(--card)}
+.pas-pill,.pas-button,.pas-import{font:inherit;font-size:13px;font-weight:500;border:0;border-radius:999px;padding:8px 15px;background:transparent;color:var(--text-2);cursor:pointer;line-height:1.2}
+.pas-pill:hover,.pas-button:hover{color:var(--text)}
+.pas-pill.is-on{background:var(--so-btn);color:var(--so-on-btn)}
+.pas-listhead .pas-pill,.pas-empty .pas-pill,.pas-sdetail .pas-pill,.pas-button,.pas-import{border:1px solid var(--border);background:var(--card)}
+.pas-listhead .pas-pill.is-on{background:var(--so-gold-soft);color:var(--so-gold-text);border-color:transparent}
+.pas-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.pas-datenav{display:flex;align-items:center;gap:6px}
+.pas-datenav .pas-icon{width:38px;height:38px;padding:0;font-size:18px;border:1px solid var(--border);background:var(--card);color:var(--text)}
+.pas-date,.pas-controls select,.pas-controls input[type=search]{font:inherit;font-size:13px;height:38px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:var(--card);color:var(--text)}
+.pas-hero{background:var(--so-hero);color:var(--so-on-hero);border-radius:24px;padding:24px 26px;margin-bottom:22px}
+.pas-hero-label{display:block;font-size:13px;color:var(--so-on-hero2)}
+.pas-hero-label::first-letter{text-transform:uppercase}
+.pas-hero-value{display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:46px;line-height:1.1;margin:6px 0 18px;letter-spacing:-.02em}
+.pas-hero-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;border-top:1px solid color-mix(in srgb,var(--so-on-hero) 14%,transparent);padding-top:14px}
+.pas-hero-kpi b{display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pas-hero-kpi small{font-size:12px;color:var(--so-on-hero2)}
+.pas-listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.pas-listhead h3,.pas-block h4,.pas-detail h3{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:19px;margin:0;color:var(--text)}
+.pas-list{display:grid;gap:8px}
+.pas-server{background:var(--card);border:1px solid var(--border);border-radius:24px;overflow:hidden}
+.pas-server.is-tech{opacity:.7}
+.pas-server-row{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) auto 26px;gap:14px;align-items:center;padding:14px 18px;cursor:pointer}
+.pas-server-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:24px}
+.pas-rank{width:30px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:var(--so-panel2);color:var(--text-2)}
+.pas-server:first-child .pas-rank{background:var(--so-gold-soft);color:var(--so-gold-text)}
+.pas-server-main{display:grid;gap:6px;min-width:0}
+.pas-server-name{font-weight:600;font-size:15px;color:var(--text)}
+.pas-share{height:6px;border-radius:999px;background:var(--so-panel2);overflow:hidden}
+.pas-share-fill{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.pas-server-meta{font-size:12px;color:var(--text-2)}
+.pas-server-amount{text-align:right}
+.pas-server-amount strong{display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:21px;color:var(--text);white-space:nowrap}
+.pas-server-amount small{font-size:12px;color:var(--text-2)}
+.pas-chevron{font-size:20px;color:var(--text-3);text-align:center}
+.pas-sdetail{border-top:1px solid var(--border);padding:16px 18px 18px;background:var(--so-panel2)}
+.pas-sdetail-cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.pas-block h4{font-size:15px;margin-bottom:10px}
+.pas-bar-line{display:grid;grid-template-columns:minmax(90px,150px) 1fr 86px;gap:10px;align-items:center;font-size:12px;margin:7px 0;color:var(--text-2)}
+.pas-bar-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pas-bar-track{height:8px;background:var(--border);border-radius:999px;overflow:hidden}
+.pas-bar-fill{height:100%;background:var(--accent);border-radius:999px}
+.pas-bar-line strong{text-align:right;color:var(--text);font-weight:600}
+.pas-toplist{list-style:none;margin:0;padding:0;counter-reset:t}
+.pas-toplist li{display:grid;grid-template-columns:minmax(0,1fr) auto 80px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+.pas-toplist li:last-child{border-bottom:0}
+.pas-top-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.pas-top-name small{display:block;font-size:11px;color:var(--text-3)}
+.pas-top-q{color:var(--text-2);font-size:12px}
+.pas-toplist strong{text-align:right;font-weight:600}
+.pas-empty{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:22px;color:var(--text-2);font-size:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.pas-empty p{margin:0}
+.pas-muted{font-size:12px;color:var(--text-2);margin:0}
+.pas-foot{margin-top:14px}
+/* Historique annuel */
+.pas-help,.pas-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+.pas-help input[type=file]{position:absolute;left:-9999px}
+.pas-import{background:var(--so-btn);color:var(--so-on-btn);border-color:transparent}
+.pas-controls input[type=search]{flex:1;min-width:160px}
+.pas-toggle{font-size:12px;display:flex;gap:7px;align-items:center;color:var(--text-2)}
+.pas-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.pas-stat{border:1px solid var(--border);padding:16px 18px;background:var(--card);border-radius:24px;display:flex;flex-direction:column;gap:4px}
+.pas-stat strong{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:22px;color:var(--text)}
+.pas-stat small{font-size:12px;color:var(--text-2)}
+.pas-notice{margin:0 0 14px;padding:12px 16px;background:var(--so-gold-soft);color:var(--so-gold-text);border-radius:18px;font-size:12px;line-height:1.6}
+.pas-scroll{overflow:auto;border:1px solid var(--border);border-radius:24px;background:var(--card)}
+.pas-table{width:100%;border-collapse:collapse;font-size:13px;color:var(--text)}
+.pas-table th{font-weight:500;color:var(--text-2);background:var(--so-panel2)}
+.pas-table td,.pas-table th{text-align:left;padding:11px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+.pas-table tr:last-child td{border-bottom:0}
+.pas-detail{border:1px solid var(--border);border-radius:24px;margin:14px 0;padding:18px;background:var(--card)}
+.pas-detail h3{margin-bottom:10px}
+/* Idées à développer, repliées */
+.pas-roadmap{margin-top:22px;border:1px solid var(--border);border-radius:24px;background:var(--card);padding:0 18px}
+.pas-roadmap>summary{cursor:pointer;list-style:none;padding:15px 0;font-size:14px;font-weight:500;color:var(--text-2)}
+.pas-roadmap>summary::-webkit-details-marker{display:none}
+.pas-roadmap>summary::after{content:'+';float:right;color:var(--text-3)}
+.pas-roadmap[open]>summary::after{content:'−'}
+.pas-roadmap .teamperf-roadmap{margin:0 0 16px;border:0;padding:0;background:transparent}
+.pas-roadmap .teamperf-roadmap-head{display:none}
+.pas-roadmap .teamperf-memo{background:var(--so-panel2);border:0;border-radius:18px}
+.pas-roadmap .teamperf-memo-icon{background:var(--so-gold-soft);color:var(--so-gold-text)}
+.pas-roadmap .teamperf-memo-top strong{color:var(--text)}
+.pas-roadmap .teamperf-memo-top span{color:var(--so-gold-text)}
+.pas-roadmap .teamperf-memo p,.pas-roadmap .teamperf-roadmap-foot{color:var(--text-2)}
+@media(max-width:820px){.pas-stats{grid-template-columns:repeat(2,1fr)}.pas-sdetail-cols{grid-template-columns:1fr}.pas-hero-meta{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.pas-title h2{font-size:25px}.pas-hero{padding:20px}.pas-hero-value{font-size:36px}.pas-toolbar{flex-direction:column;align-items:stretch}.pas-pills{justify-content:space-between}.pas-datenav{justify-content:space-between}.pas-date{flex:1}.pas-server-row{grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:13px 14px}.pas-chevron{display:none}.pas-server-amount strong{font-size:18px}.pas-bar-line{grid-template-columns:90px 1fr 70px}}
+`;
 function mount(){
  const sec=document.getElementById('module-teamperf');if(!sec)return false;
- const shell=sec.querySelector('.module-shell')||sec,old=shell.querySelectorAll('.module-lead,.future-panel-grid,.module-placeholder');
- old.forEach(x=>x.style.display='none');
+ const shell=sec.querySelector('.module-shell')||sec;
  const root=el('div','pas-root');root.id='pas-root';shell.prepend(root);
- let css=el('style');css.textContent='.pas-root{max-width:1320px;color:#302b26}.pas-title h2{font-size:21px;margin:4px 0}.pas-title p,.pas-muted{font-size:12px;color:#81776e}.pas-help,.pas-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0}.pas-import,.pas-button{font:inherit;font-size:12px;border:1px solid #cbbfac;padding:10px 12px;border-radius:8px;background:#fff;color:#43372c;cursor:pointer}.pas-import{background:#ede6dc;font-weight:600}.pas-help input[type=file]{position:absolute;left:-9999px}.pas-controls input[type=date],.pas-controls input[type=search],.pas-controls select{font-size:12px;padding:10px;background:#fff;color:#2e2925;border:1px solid #d5ccbe;border-radius:8px;min-width:125px}.pas-controls input[type=search]{flex:1}.pas-toggle{font-size:11px;display:flex;gap:7px;align-items:center}.pas-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.pas-stat{border:1px solid #ded6ca;padding:14px;background:#fff;border-radius:10px;display:flex;flex-direction:column;gap:5px}.pas-stat strong{font-size:19px}.pas-stat small{font-size:10px;color:#777}.pas-notice{margin:16px 0;padding:12px;background:#f8f0e7;color:#785d43;border-radius:8px;font-size:11px;line-height:1.6}.pas-scroll{overflow:auto;border:1px solid #ded6ca;border-radius:10px;background:#fff}.pas-table{width:100%;border-collapse:collapse;font-size:12px}.pas-table th{background:#f5f1eb;color:#675d52}.pas-table td,.pas-table th{text-align:left;padding:10px;border-bottom:1px solid #eee7dd;white-space:nowrap}.pas-detail{border:1px solid #ded6ca;border-radius:10px;margin:16px 0;padding:16px;background:#fff}.pas-detail h3{font-size:16px}.pas-bar-line{display:grid;grid-template-columns:minmax(130px,200px) 1fr 100px;gap:12px;align-items:center;font-size:11px;margin:9px 0}.pas-bar-track{height:10px;background:#eee9e2;border-radius:9px;overflow:hidden}.pas-bar-fill{height:100%;background:#85725f}.pas-bar-line strong{text-align:right}@media(max-width:850px){.pas-stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:540px){.pas-stats{grid-template-columns:1fr}.pas-bar-line{grid-template-columns:100px 1fr 75px}}';document.head.append(css);
+ // Mémos « À développer » : gardés, mais repliés en bas de page.
+ const roadmap=shell.querySelector('.teamperf-roadmap');
+ if(roadmap){const box=el('details','pas-roadmap');const n=roadmap.querySelectorAll('.teamperf-memo').length;box.append(el('summary','','Idées à développer ('+n+')'));roadmap.replaceWith(box);box.append(roadmap);}
+ const css=el('style');css.textContent=CSS;document.head.append(css);
  try{let saved=localStorage.getItem(KEY);if(saved)data=normalize(JSON.parse(saved))}catch(e){}
  const open = () => {
   if (sec.classList.contains('open') && !loaded) {

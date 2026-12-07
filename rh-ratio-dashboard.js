@@ -62,7 +62,7 @@ function comparison(all,label){
 function root(id){
  const shell=document.querySelector("#module-"+id+" .module-shell");if(!shell)return null;
  let e=shell.querySelector(".rh-monthly-panel");
- if(!e){e=make("section","rh-monthly-panel");const anchor=id==="reports"?shell.querySelector(".module-placeholder"):id==="teamperf"?shell.querySelector(".future-panel-grid"):shell.querySelector(".dq-root");
+ if(!e){e=make("section","rh-monthly-panel");const anchor=id==="reports"?shell.querySelector(".module-placeholder"):id==="payroll"?null:shell.querySelector(".dq-root");
   if(anchor)shell.insertBefore(e,anchor);else shell.appendChild(e)}
  return e;
 }
@@ -156,7 +156,7 @@ function renderSmall(p,id){
  button(p,"Ouvrir l'analyse RH →",()=>{const b=document.querySelector('.app-nav-item[data-page="reports"]');if(b)b.click();else window.navigateApp?.("reports");});
 }
 function render(){
- for(const id of ["teamperf","reports"]){const p=root(id);if(p){if(id==="reports")renderReport(p);else renderSmall(p,id)}}
+ for(const id of ["payroll","reports"]){const p=root(id);if(p)renderReport(p)}
 }
 function install(){
  const css=make("style");css.textContent=[
@@ -182,7 +182,7 @@ function install(){
  ".rh-warn{color:#ad4030;font-size:12px}@media(max-width:950px){.rh-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}",
  "@media(max-width:540px){.rh-summary-grid{grid-template-columns:1fr}.rh-bar-row{grid-template-columns:58px 1fr 66px}}"
  ].join("");document.head.appendChild(css);
- render();const ids=["dashboard","teamperf","reports"],observer=new MutationObserver(()=>{if(ids.some(id=>document.getElementById("module-"+id)?.classList.contains("open")))load(false)});
+ render();const ids=["dashboard","payroll","reports"],observer=new MutationObserver(()=>{if(ids.some(id=>document.getElementById("module-"+id)?.classList.contains("open")))load(false)});
  ids.forEach(id=>{const e=document.getElementById("module-"+id);if(e)observer.observe(e,{attributes:true,attributeFilter:["class"]})});
  if(ids.some(id=>document.getElementById("module-"+id)?.classList.contains("open")))load(false);
  window.addEventListener("rh-ratio-refresh",()=>load(true));
