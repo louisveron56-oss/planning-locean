@@ -114,7 +114,8 @@ function render(){
  button(nav,"›",()=>shift(1));
  const picker=create(nav,"input","prism-overview-date");picker.type="date";picker.value=anchor;picker.onchange=()=>{if(picker.value){anchor=picker.value;render()}};
  button(controls,"↻ Actualiser",()=>load(true));
- const fiscalSwitch=create(root,"div","prism-overview-nav");create(fiscalSwitch,"span","","Vue :");
+ const onAccueil=!!document.getElementById("prismAccueil");
+ const fiscalSwitch=create(root,"div","prism-overview-nav");fiscalSwitch.hidden=onAccueil;create(fiscalSwitch,"span","","Vue :");
  [["fiscal","Fiscale"],["civil","Civile"],["custom","Personnalisée"]].forEach(([k,t])=>button(fiscalSwitch,t,()=>{periodBasis=k;mode="year";writePeriod(k);render();},periodBasis===k));
  if(periodBasis==="custom"){
   [["Début",customStart,true],["Fin",customEnd,false]].forEach(([label,value,first])=>{const l=create(fiscalSwitch,"label","",label+" "),i=create(l,"input","prism-overview-date");i.type="month";i.value=value;i.onchange=()=>{const v=i.value;if(!/^\d{4}-\d{2}$/.test(v))return;const a=first?v:customStart,b=first?customEnd:v;if(a>b||monthsBetween(a,b)>36){i.setCustomValidity("Sélectionne entre 1 et 36 mois.");i.reportValidity();return;}i.setCustomValidity("");customStart=a;customEnd=b;render();};});
@@ -123,8 +124,8 @@ function render(){
   [...new Set([2024,2025,2026,2027,...(sources?.sales||[]).map(x=>periodBasis==="civil"?Number(x.day.slice(0,4)):fiscal.fiscalYear(x.day)).filter(Number.isFinite)])].sort((a,b)=>b-a).forEach(y=>{const opt=create(sel,"option","",(periodBasis==="civil"?"Année ":"Exercice ")+y);opt.value=y;});
   sel.value=String(cy);sel.onchange=()=>{const y=Number(sel.value);anchor=(periodBasis==="civil"?y:y-1)+"-"+(periodBasis==="civil"?"06":"10")+"-15";mode="year";render();};
  }
- create(root,"p","prism-overview-info","Période financière : "+interval().title+".");
- if(!sources){create(root,"p","prism-overview-info",loading?"Chargement des ventes, des RH et des achats matières…":error||"Pas encore de données pour cette période.");return;}
+ if(!onAccueil)create(root,"p","prism-overview-info","Période financière : "+interval().title+".");
+ if(!sources){if(onAccueil)return;create(root,"p","prism-overview-info",loading?"Chargement des ventes, des RH et des achats matières…":error||"Pas encore de données pour cette période.");return;}
  const d=summarize(),grid=create(root,"div","prism-overview-grid");
  const valid=d.s.hasSales&&!d.s.invalid;
  // Le CA HT et l'objectif TTC sont dans la carte noire de l'accueil, juste au-dessus : pas de doublon ici.
@@ -172,6 +173,10 @@ function init(){
  ].join("");document.head.appendChild(css);
  render();const node=document.getElementById("module-dashboard");if(node){const observer=new MutationObserver(()=>{if(node.classList.contains("open"))load(false)});observer.observe(node,{attributes:true,attributeFilter:["class"]});if(node.classList.contains("open"))load(false);}
  window.addEventListener("prism-overview-refresh",()=>load(true));
+ // Connexion pas encore prête au premier affichage : on relance quand elle l'est.
+ const retry=()=>{if(!sources&&node&&node.classList.contains("open"))load(false);};
+ if(window.netlifyIdentity?.on){window.netlifyIdentity.on("init",retry);window.netlifyIdentity.on("login",retry);}
+ let tries=0;const t=setInterval(()=>{tries++;if(sources||tries>20)clearInterval(t);else if(!loading)retry();},1500);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
