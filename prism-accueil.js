@@ -291,6 +291,8 @@
   window.addEventListener('prism-analysis-period-change', function(e){var next=e.detail&&e.detail.basis;if(next&&next!==state.basis)setBasis(next,true);});
   function boot() {
     render();
+    /* La journée (planning, rendez-vous, à faire) s'affiche sous le tableau de bord. */
+    if (!document.getElementById('prism-aujourdhui-js')) { var sj = document.createElement('script'); sj.id = 'prism-aujourdhui-js'; sj.src = './prism-aujourdhui.js?v=20261209'; document.body.appendChild(sj); }
     if (window.netlifyIdentity && window.netlifyIdentity.on) { window.netlifyIdentity.on('init', function () { load(); render(); }); window.netlifyIdentity.on('login', function () { load(); }); }
     load();
     var tries = 0, t = setInterval(function () { tries++; if (state.loaded || tries > 20) clearInterval(t); load(); render(); }, 1500);
