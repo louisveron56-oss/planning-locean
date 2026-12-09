@@ -150,3 +150,6 @@ body.auth-locked .pn-rail,body.auth-locked .pn-annex{display:none!important}
   html[data-theme] body.pn-on.pn-on>.module-page,html[data-theme] body.pn-on.pn-on>#planningPage,html[data-theme] body.pn-on.pn-on>#teamPage,
   html body.pn-on>.module-page,html body.pn-on>#planningPage,html body.pn-on>#teamPage{margin-left:0!important;padding-bottom:84px!important}
 }
+
+/* Accueil : l'ancien sélecteur de période du tableau de bord reste masqué (la période se choisit en haut). */
+#module-dashboard .prism-overview [hidden]{display:none!important}
