@@ -119,27 +119,25 @@
     var hl = el('div', 'pa-head-text', null, head);
     el('p', 'pa-date', todayLabel() + ' · L’Océan', hl);
     el('h1', 'pa-hello', greeting(), hl);
-    var sum = el('p', 'pa-summary', null, hl);
-
     if (!state.loaded || !state.sel) {
-      sum.textContent = state.error ? 'Les chiffres ne sont pas disponibles pour le moment.' : state.loaded ? 'Pas encore de chiffre de caisse importé.' : 'Récupération des derniers chiffres…';
+      el('p', 'pa-summary', null, hl).textContent = state.error ? 'Les chiffres ne sont pas disponibles pour le moment.' : state.loaded ? 'Pas encore de chiffre de caisse importé.' : 'Récupération des derniers chiffres…';
       return;
     }
     var f = figures(), d = f.prev ? (f.cur / f.prev - 1) * 100 : null;
-    sum.textContent = cap(f.label) + (f.partial ? ' (au ' + f.partial + ')' : '') + ' : ' + money(f.cur) + ' HT' +
-      (d == null ? '.' : ', ' + (d >= 0 ? '+' : '−') + pct(d) + ' sur ' + f.prevLabel.replace(/ \(au \d+\)/, '') + '.');
 
     try { window.dispatchEvent(new CustomEvent('prism-periode', { detail: { month: state.sel, mode: state.mode, basis: state.basis, start: analysisMonths()[0], end: analysisMonths().slice(-1)[0] } })); } catch (_) {}
     var ctrl = el('div', 'pa-controls', null, head);
     /* Navigation dans le temps : mois précédent / suivant et années disponibles */
-    var nav = el('div', 'pa-nav', null, ctrl);
     var avail = Object.keys(state.months).filter(function (m) { return m <= state.lastDay.slice(0, 7); }).sort();
     var at = avail.indexOf(state.sel);
+    if (state.mode === 'month') {
+    var nav = el('div', 'pa-nav', null, ctrl);
     var prevB = el('button', 'pa-nav-btn', '‹', nav); prevB.type = 'button'; prevB.setAttribute('aria-label', 'Mois précédent'); prevB.disabled = at <= 0;
     prevB.onclick = function () { if (at > 0) { state.sel = avail[at - 1]; render(); } };
     el('span', 'pa-nav-label', cap(MONTHS[+state.sel.slice(5, 7) - 1]) + ' ' + state.sel.slice(0, 4), nav);
     var nextB = el('button', 'pa-nav-btn', '›', nav); nextB.type = 'button'; nextB.setAttribute('aria-label', 'Mois suivant'); nextB.disabled = at < 0 || at >= avail.length - 1;
     nextB.onclick = function () { if (at < avail.length - 1) { state.sel = avail[at + 1]; render(); } };
+    }
     var choices=el('div','pa-seg',null,ctrl);choices.setAttribute('role','group');choices.setAttribute('aria-label','Type de période');
     [['fiscal','Exercice fiscal'],['civil','Année civile'],['custom','Personnalisée']].forEach(function(pair){
       var b=el('button',state.basis===pair[0]?'is-on':'',pair[1],choices);b.type='button';b.setAttribute('aria-pressed',state.basis===pair[0]);b.onclick=function(){setBasis(pair[0],false);};
@@ -148,7 +146,7 @@
       var rangeBox=el('div','pa-nav',null,ctrl);
       [['Début',true],['Fin',false]].forEach(function(pair){
         var lab=el('label','pa-nav-label',pair[0]+' ',rangeBox);
-        var input=el('input',null,null,lab);input.type='month';input.style.cssText='width:137px;max-width:100%;padding:7px;border:1px solid #ddd;border-radius:8px';
+        var input=el('input',null,null,lab);input.type='month';input.className='p-input';
         input.value=pair[1]?state.customStart:state.customEnd;input.onchange=function(){
           var v=input.value;if(!/^\d{4}-\d{2}$/.test(v))return;
           var first=pair[1]?v:state.customStart,last=pair[1]?state.customEnd:v;
@@ -222,9 +220,9 @@
   function yearMonths(y) { var a = []; for (var i = 1; i <= 12; i++) a.push(y + '-' + String(i).padStart(2, '0')); return a; }
   function sparkline() {
     var y = chosenYear(), ms = analysisMonths().filter(function (m) { return state.months[m] && m <= state.lastDay.slice(0, 7); });
-    var W = 260, H = 76, svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, class: 'pa-spark', role: 'img', 'aria-label': 'Évolution du CA HT ' + y + ' : fais glisser le point pour changer de mois' });
+    var W = 260, H = 76, svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, class: 'pa-spark', role: 'img', 'aria-label': (state.mode === 'ytd' ? 'CA HT cumulé ' : 'CA HT par mois ') + periodLabel() + ' : fais glisser le point pour changer de mois' });
     if (ms.length < 2) return svg;
-    var vals = ms.map(function (m) { return state.months[m].ht; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), sp = (mx - mn) || 1;
+    var run = 0, vals = ms.map(function (m) { var v = state.months[m].ht; if (state.mode === 'ytd') { run += v; return run; } return v; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), sp = (mx - mn) || 1;
     var pts = vals.map(function (v, i) { return [Math.round(14 + i * (W - 28) / (vals.length - 1)), Math.round(H - 14 - (v - mn) / sp * (H - 28))]; });
     var line = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0] + ' ' + p[1]; }).join(' ');
     svgEl('path', { d: line + ' L' + pts[pts.length - 1][0] + ' ' + H + ' L' + pts[0][0] + ' ' + H + ' Z', class: 'pa-spark-area' }, svg);
@@ -254,16 +252,19 @@
     var y = chosenYear(), card = el('div', 'pa-card pa-chart');
     var h = el('div', 'pa-card-head', null, card);
     var t = el('div', null, null, h); el('h2', 'pa-card-title', 'CA HT par mois', t); el('p', 'pa-card-hint', 'Clique sur un mois pour mettre la page à jour', t);
-    var lg = el('p', 'pa-legend', null, h); el('span', 'pa-dot is-cur', null, lg); lg.appendChild(document.createTextNode(y + '  ')); el('span', 'pa-dot is-prev', null, lg); lg.appendChild(document.createTextNode(String(y - 1)));
+    var lg = el('p', 'pa-legend', null, h); el('span', 'pa-dot is-cur', null, lg); lg.appendChild(document.createTextNode((state.basis === 'custom' ? 'Période' : state.basis === 'fiscal' ? 'Exercice ' + y : String(y)) + '  ')); el('span', 'pa-dot is-prev', null, lg); lg.appendChild(document.createTextNode('N−1'));
     var ms = analysisMonths(), all = ms.concat(ms.map(prevYear)).map(function (m) { return state.months[m] ? state.months[m].ht : 0; });
     var max = Math.max.apply(null, all.concat([1])) * 1.08;
     var plot = el('div', 'pa-bars', null, card), labels = el('div', 'pa-bars-labels', null, card);
     ms.forEach(function (m, i) {
-      var cur = state.months[m] ? state.months[m].ht : 0, prev = state.months[prevYear(m)] ? state.months[prevYear(m)].ht : 0, has = !!state.months[m];
+      var part = 0;
+      if (m === state.lastDay.slice(0, 7)) { var dl = +state.lastDay.slice(8, 10); part = dl < new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate() ? dl : 0; }
+      var cur = state.months[m] ? state.months[m].ht : 0, prev = monthTotal(prevYear(m), part) || 0, has = !!state.months[m];
       var inRange = state.mode === 'ytd' ? m <= state.sel && m <= state.lastDay.slice(0,7) : m === state.sel;
       var b = el('button', 'pa-bar' + (m === state.sel ? ' is-sel' : ''), null, plot); b.type = 'button'; b.disabled = !has;
       var dd = prev ? (cur / prev - 1) * 100 : null;
-      var lab = cap(MONTHS[+m.slice(5,7)-1]) + ' ' + m.slice(0,4) + ' : ' + (has ? money(cur) : 'pas encore de données') + ' · ' + (y - 1) + ' : ' + money(prev) + (has && dd != null ? ' · ' + (dd >= 0 ? '+' : '−') + pct(dd) : '');
+      var mn = MONTHS[+m.slice(5,7)-1], au = part ? ' (au ' + part + ')' : '';
+      var lab = cap(mn) + ' ' + m.slice(0,4) + au + ' : ' + (has ? money(cur) : 'pas encore de données') + ' · ' + mn + ' ' + prevYear(m).slice(0,4) + au + ' : ' + money(prev) + (has && dd != null ? ' · ' + (dd >= 0 ? '+' : '−') + pct(dd) : '');
       b.title = lab; b.setAttribute('aria-label', lab);
       el('span', 'pa-bar-prev', null, b).style.height = (prev / max * 100) + '%';
       var c = el('span', 'pa-bar-cur' + (inRange ? ' is-range' : ''), null, b); c.style.height = (cur / max * 100) + '%';
@@ -281,7 +282,7 @@
     if (low.length) items.push(['gold', 'Achats boissons anormalement bas', 'Moins de 6 % du CA en ' + low.join(', ') + ' : des factures boissons manquent probablement.']);
     var best = null; scope.forEach(function (m) { if (state.months[m] && (!best || state.months[m].ht > state.months[best].ht)) best = m; });
     if (best) { var pb = state.months[prevYear(best)], dv = pb ? (state.months[best].ht / pb.ht - 1) * 100 : null;
-      items.push(['up', 'Meilleur mois de la période', cap(MONTHS[+best.slice(5, 7) - 1]) + ' ' + y + ' : ' + money(state.months[best].ht) + ' HT' + (dv != null ? ', ' + (dv >= 0 ? '+' : '−') + pct(dv) + ' sur ' + (y - 1) : '') + '.']); }
+      items.push(['up', 'Meilleur mois de la période', cap(MONTHS[+best.slice(5, 7) - 1]) + ' ' + best.slice(0, 4) + ' : ' + money(state.months[best].ht) + ' HT' + (dv != null ? ', ' + (dv >= 0 ? '+' : '−') + pct(dv) + ' sur ' + MONTHS[+best.slice(5, 7) - 1] + ' ' + prevYear(best).slice(0, 4) : '') + '.']); }
     items.push(['ink', 'Coût du personnel', 'Ajoute le journal de paie pour suivre le ratio personnel chaque mois.']);
     items.forEach(function (it) { var r = el('div', 'pa-watch-item is-' + it[0], null, card); el('span', 'pa-watch-dot', null, r); var tx = el('div', null, null, r); el('p', 'pa-watch-title', it[1], tx); el('p', 'pa-watch-text', it[2], tx); });
     return card;
